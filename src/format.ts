@@ -29,6 +29,7 @@ const noon = (date: string) => {
   const [y, m, d] = date.split('-').map(Number)
   return new Date(y, m - 1, d, 12)
 }
+export const shortDate = (date: string) => noon(date).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
 export const longDate = (date: string) =>
   noon(date).toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' })
 

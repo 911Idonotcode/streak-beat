@@ -1,4 +1,5 @@
 import type { Agent } from '@atproto/api'
+import { postToBluesky } from './share'
 import { COLLECTION_PROFILE, COLLECTION_WORKOUT } from './config'
 
 export type Units = 'mi' | 'km'
@@ -42,6 +43,8 @@ export interface Store {
   listWorkouts(): Promise<Workout[]>
   saveWorkout(w: Workout): Promise<void>
   deleteWorkout(key: string): Promise<void>
+  /** Makes a public Bluesky post and returns its address. */
+  post(text: string, image: Blob, alt: string): Promise<string>
   /** Removes every Streak Beat record. Bluesky posts and other apps are left alone. */
   deleteAll(): Promise<void>
 }
@@ -122,6 +125,7 @@ export function blueskyStore(agent: Agent, did: string): Store {
     async deleteWorkout(key) {
       await repo.deleteRecord({ repo: did, collection: COLLECTION_WORKOUT, rkey: key })
     },
+    post: (text, image, alt) => postToBluesky(agent, text, image, alt),
     async deleteAll() {
       for (const collection of [COLLECTION_WORKOUT, COLLECTION_PROFILE]) {
         let cursor: string | undefined

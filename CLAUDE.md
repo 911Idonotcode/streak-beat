@@ -32,9 +32,21 @@ If these disagree, follow: the owner's latest message, then `PRD.md`, then this 
 - **Record names:** use the names in "Data" below.
 - **Editing older workouts:** once the logging window closes (after yesterday), activity, day and time are locked. Distance, note, heart rate and effort can still change, and the workout can still be deleted.
 - **Team tab:** hidden until phase 3.
-- **After saving, until phase 2:** return to Home with a short confirmation. The Done screen comes in phase 2.
-- **Notes and photos:** a note box sits under "Add details". Photos wait for phase 2.
+- **Notes and photos:** a note box sits under "Add details". Photos are added on the Done screen.
 - **Effort:** saved only if the user moves the slider.
+
+## Decided for phase 2 (December 28, 2026)
+
+- **Card style:** the photo fills the whole card, darkened by a midnight gradient behind the text. Without a photo, use the plain midnight card.
+- **Card contents:** streak, activity, time, distance and pace. Never heart rate, effort or the note.
+- **Bluesky caption:** filled in, and editable before posting.
+- **Shapes:** 4:5 for Bluesky and the Instagram feed, 9:16 for Stories.
+- **Instagram:** through the phone's share menu, because a website can't post there directly.
+
+Chosen while building, open to change:
+
+- The Done screen appears after a new workout when its day has 30 minutes and the streak isn't at risk. Otherwise the app returns Home. Any workout on a qualifying day can be shared later from its edit screen.
+- The photo is used only on the card. It becomes public only if the user posts or shares it, and is not saved with the workout. Phase 3 needs to revisit this, because the Team design shows photos.
 
 ## Code to reuse
 

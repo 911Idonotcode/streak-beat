@@ -6,7 +6,9 @@ import {
   blueskyStore, clearPrivate, loadPrivate, newKey, savePrivate, saveWithPrivacy,
   type PrivateStats, type Profile, type Store, type Units, type Workout,
 } from './data'
+import { renderDone } from './done'
 import { dayName, duration, effortWord, esc, fromMeters, longDate, pace, plural, toMeters } from './format'
+import { cardFor } from './share'
 import { DAY_GOAL_SECONDS, addDays, canLog, localDate, secondsByDate, streakStatus, weekOf } from './streak'
 import { attachHandleTypeahead } from './typeahead'
 
@@ -17,7 +19,7 @@ const $ = <T extends HTMLElement = HTMLElement>(sel: string) => app.querySelecto
 const dev = import.meta.env.DEV ? new URLSearchParams(location.search) : null
 const today = () => dev?.get('date') || localDate()
 
-type View = { view: 'home' } | { view: 'settings' } | { view: 'log'; key?: string; date?: string }
+type View = { view: 'home' } | { view: 'settings' } | { view: 'log'; key?: string; date?: string } | { view: 'done'; key: string }
 
 let signedIn: SignIn | null = null
 let store: Store
@@ -72,6 +74,7 @@ function show(v: View) {
   current = v
   shownOn = today()
   if (v.view === 'log') renderLog(v)
+  else if (v.view === 'done') showDone(v.key)
   else if (v.view === 'settings') renderSettings()
   else renderHome()
   window.scrollTo(0, 0)
@@ -269,6 +272,14 @@ function renderHome() {
   app.querySelectorAll<HTMLElement>('[data-edit]').forEach((b) => b.addEventListener('click', () => go({ view: 'log', key: b.dataset.edit })))
 }
 
+// ── Done: the card to share ──
+function showDone(key: string) {
+  const w = workouts.find((x) => x.key === key)
+  const card = w && cardFor(w, workouts, profile.units, today())
+  if (!w || !card) return show({ view: 'home' })
+  renderDone(app, { card, fileName: `streak-beat-${w.date}.jpg`, close: () => history.back(), post: store.post, problem })
+}
+
 // ── Log and edit ──
 function renderLog(v: { key?: string; date?: string }) {
   const now = today() // kept, so a form opened before midnight still means the day it says
@@ -332,6 +343,7 @@ function renderLog(v: { key?: string; date?: string }) {
           </div>
         </div>
       </section>
+      ${editing && cardFor(editing, workouts, units, now) ? '<button type="button" class="second" data-share>Share this workout</button>' : ''}
       ${editing ? '<button type="button" class="danger" data-delete>Delete workout</button>' : ''}
     </main>
     <div class="dock">
@@ -453,7 +465,6 @@ function renderLog(v: { key?: string; date?: string }) {
     const label = btn.textContent
     btn.disabled = true
     btn.textContent = 'Saving…'
-    const before = streakStatus(workouts, today())
     try {
       const saved = await saveWithPrivacy(
         store,
@@ -469,8 +480,14 @@ function renderLog(v: { key?: string; date?: string }) {
       )
       workouts = [...workouts.filter((w) => w.key !== key), saved]
       const after = streakStatus(workouts, today())
-      toast(!editing && after.current > before.current ? `Saved. Day ${after.current}. Streak alive.` : 'Saved.')
-      if (form.isConnected) closeLog()
+      // A day under 30 minutes has no card, and a streak at risk needs yesterday logged first.
+      const showCard = !editing && !after.atRisk && !!cardFor(saved, workouts, units, today())
+      if (!showCard || !form.isConnected) toast('Saved.')
+      if (form.isConnected && showCard) {
+        const next: View = { view: 'done', key }
+        history.replaceState(next, '') // so going back leads Home, not to the form
+        show(next)
+      } else if (form.isConnected) closeLog()
       else if (current.view === 'home') show(current)
     } catch (err) {
       if (!form.isConnected) return toast(problem(err, 'save your workout'))
@@ -482,6 +499,7 @@ function renderLog(v: { key?: string; date?: string }) {
   })
   const form = $('form')
 
+  app.querySelector('[data-share]')?.addEventListener('click', () => go({ view: 'done', key }))
   app.querySelector('[data-delete]')?.addEventListener('click', async (e) => {
     const btn = e.currentTarget as HTMLButtonElement
     if (busy) return

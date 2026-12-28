@@ -1,0 +1,63 @@
+import { describe, expect, it } from 'vitest'
+import type { Workout } from './data'
+import { altText, caption, cardFor, photoBox, title } from './share'
+import { addDays, streakOn } from './streak'
+
+const run = (first: string, n: number): Workout[] =>
+  Array.from({ length: n }, (_, i) => ({ key: `k${i}`, date: addDays(first, i), activity: 'run', durationSeconds: 1800, createdAt: '' }))
+const today = '2026-12-28'
+const thirteen = run('2026-12-16', 13)
+const last: Workout = { ...thirteen[12], durationSeconds: 2700, distanceMeters: 7242 }
+
+describe('streak number on the card', () => {
+  it('counts up to the day of the workout, not beyond it', () => {
+    expect(streakOn(thirteen, '2026-12-28')).toBe(13)
+    expect(streakOn(thirteen, '2026-12-27')).toBe(12)
+  })
+  it('is 0 for a day under 30 minutes, so there is no card', () => {
+    expect(streakOn(thirteen, '2026-12-29')).toBe(0)
+    expect(cardFor({ ...last, date: '2026-12-29' }, thirteen, 'mi', today)).toBeNull()
+  })
+})
+
+describe('card and caption', () => {
+  const card = cardFor(last, thirteen, 'mi', today)!
+  it('shows streak, activity, time, distance and pace', () => {
+    expect(card).toMatchObject({ streak: 13, date: 'Dec 28', stats: [['Run', '45 min'], ['Distance', '4.5 mi'], ['Pace', '10:00 /mi']] })
+  })
+  it('leaves out distance and pace when there is none', () => {
+    expect(cardFor({ ...last, activity: 'sauna', distanceMeters: undefined }, thirteen, 'mi', today)!.stats).toEqual([['Sauna', '45 min']])
+  })
+  it('fills in the caption', () => {
+    expect(caption(card)).toBe('Day 13. Streak alive. 45 minute run today. #StreakBeat')
+  })
+  it('says yesterday, and names older days', () => {
+    expect(caption(cardFor({ ...last, date: '2026-12-27' }, thirteen, 'mi', today)!)).toContain('45 minute run yesterday.')
+    expect(caption(cardFor({ ...last, date: '2026-12-20' }, thirteen, 'mi', today)!)).toContain('45 minute run on Dec 20.')
+  })
+  it('day 1 starts a streak, and a finished streak is not called alive', () => {
+    expect(title(cardFor(thirteen[0], thirteen.slice(0, 1), 'mi', '2026-12-16')!)).toBe('Day 1. Streak started.')
+    expect(title(cardFor(last, thirteen, 'mi', '2027-01-05')!)).toBe('Day 13.')
+  })
+  it('never carries heart rate, effort or the note, even when shared on the workout', () => {
+    const c = cardFor({ ...last, heartRate: 151, effort: 9, note: 'private thoughts' }, thirteen, 'mi', today)!
+    const all = JSON.stringify(c) + caption(c) + altText(c, true)
+    expect(all).not.toMatch(/151|effort|heart|private thoughts/i)
+    expect(c).toEqual(card)
+  })
+})
+
+describe('photo fit', () => {
+  it('always covers the card, wherever it is moved', () => {
+    for (const [pw, ph] of [[1500, 2000], [4000, 3000], [900, 3000], [1080, 1350]])
+      for (const h of [1350, 1920])
+        for (const f of [0, 0.4, 1]) {
+          const b = photoBox(pw, ph, 1080, h, f, f)
+          expect(b.x).toBeLessThanOrEqual(0.001)
+          expect(b.y).toBeLessThanOrEqual(0.001)
+          expect(b.x + b.w).toBeGreaterThanOrEqual(1079.999)
+          expect(b.y + b.h).toBeGreaterThanOrEqual(h - 0.001)
+          expect(b.w / b.h).toBeCloseTo(pw / ph, 5)
+        }
+  })
+})

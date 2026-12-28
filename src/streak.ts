@@ -44,6 +44,14 @@ export function secondsByDate(sessions: Session[]): Map<string, number> {
   return out
 }
 
+/** How long the streak was on a given day, or 0 if that day didn't reach 30 minutes. */
+export function streakOn(sessions: Session[], date: string): number {
+  const totals = secondsByDate(sessions)
+  let n = 0
+  for (let d = date; (totals.get(d) ?? 0) >= DAY_GOAL_SECONDS; d = addDays(d, -1)) n++
+  return n
+}
+
 export function streakStatus(sessions: Session[], today: string): StreakStatus {
   const totals = secondsByDate(sessions)
   const qualifies = (date: string) => date <= today && (totals.get(date) ?? 0) >= DAY_GOAL_SECONDS

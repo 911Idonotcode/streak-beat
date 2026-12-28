@@ -25,6 +25,7 @@ export function demoStore(kind: string, today: string): Store {
       map.set(w.key, w)
     },
     deleteWorkout: async (k) => void map.delete(k),
+    post: async () => 'at://did:plc:demo/app.bsky.feed.post/demo',
     deleteAll: async () => { map.clear(); profile = null },
   }
 }

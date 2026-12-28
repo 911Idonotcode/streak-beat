@@ -1,0 +1,172 @@
+// The Done screen: the streak card, a photo, and the two ways to share it.
+import { esc } from './format'
+import {
+  HEIGHT, MAX_POST, W, altText, caption, drawCard, loadFonts, loadPhoto, photoBox, postLength, postUrl, shareImage, title, toJpeg,
+  type Card, type Photo, type Shape,
+} from './share'
+
+interface Options {
+  card: Card
+  fileName: string
+  close: () => void
+  post: (text: string, image: Blob, alt: string) => Promise<string>
+  problem: (e: unknown, doing: string) => string
+}
+
+export function renderDone(app: HTMLElement, { card, fileName, close, post, problem }: Options) {
+  const heading = title(card)
+  app.innerHTML = `<div class="screen done">
+    <header><h1>${esc(heading)}</h1><p>Your card is ready to share.</p></header>
+    <main>
+      <div class="switch" role="group" aria-label="Card shape">
+        <button type="button" data-shape="post">Post</button><button type="button" data-shape="story">Story</button></div>
+      <div class="cardbox"><canvas role="img"></canvas></div>
+      <div class="photo">
+        <label class="link filebtn"><span data-add>Add a photo</span><input type="file" accept="image/*"></label>
+        <button type="button" class="link" data-remove hidden>Remove photo</button>
+      </div>
+      <p class="muted center" data-tip hidden>Drag the photo to move it. Check it for anything that shows where you live or train.</p>
+      <p class="error center" role="alert"></p>
+      <form class="card" hidden>
+        <label class="field">Your Bluesky post<textarea name="text" rows="4">${esc(caption(card))}</textarea></label>
+        <p class="muted" data-count></p>
+        <button class="cta">Post to Bluesky</button>
+        <button type="button" class="link" data-cancel>Cancel</button>
+      </form>
+      <section class="card" data-posted hidden><h2>Posted to Bluesky</h2><a target="_blank" rel="noopener">See your post</a></section>
+    </main>
+    <div class="actions">
+      <button type="button" class="cta" data-bluesky>Share to Bluesky</button>
+      <button type="button" class="second tall" data-instagram>Share to Instagram</button>
+      <button type="button" class="link plain" data-close>Not now</button>
+      <p class="public">Your photo is only used on this card. Heart rate and effort are not on it.</p>
+    </div></div>`
+
+  const $ = <T extends HTMLElement = HTMLElement>(s: string) => app.querySelector<T>(s)!
+  const canvas = $<HTMLCanvasElement>('canvas')
+  const file = $<HTMLInputElement>('input[type=file]')
+  const text = $<HTMLTextAreaElement>('textarea')
+  const form = $<HTMLFormElement>('form')
+  const error = (t: string) => { $('.error').textContent = t }
+  let shape: Shape = 'post'
+  let photo: Photo | null = null
+  let busy = false
+
+  // The picture is made ahead of time: phones only open the share menu straight after a tap.
+  let picture: Promise<Blob> | null = null
+  let timer: number | undefined
+  function draw() {
+    drawCard(canvas, card, photo, shape)
+    canvas.setAttribute('aria-label', altText(card, !!photo))
+    canvas.classList.toggle('movable', !!photo)
+    app.querySelectorAll<HTMLElement>('[data-shape]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.shape === shape)))
+    $('[data-add]').textContent = photo ? 'Change photo' : 'Add a photo'
+    $('[data-remove]').hidden = $('[data-tip]').hidden = !photo
+    picture = null
+    clearTimeout(timer)
+    timer = window.setTimeout(() => { getPicture().catch(() => {}) }, 150)
+  }
+  function getPicture() {
+    clearTimeout(timer)
+    return (picture ??= toJpeg(canvas))
+  }
+
+  app.querySelectorAll<HTMLElement>('[data-shape]').forEach((b) =>
+    b.addEventListener('click', () => {
+      if (busy) return
+      shape = b.dataset.shape as Shape
+      if (shape === 'story') compose(false) // Bluesky posts use the post shape
+      draw()
+    }),
+  )
+  file.addEventListener('change', async () => {
+    const chosen = file.files?.[0]
+    file.value = ''
+    if (!chosen || busy) return
+    error('')
+    try {
+      photo = await loadPhoto(chosen)
+      if (canvas.isConnected) draw()
+    } catch {
+      error('That photo couldn’t be opened. Try another one, or a screenshot of it.')
+    }
+  })
+  $('[data-remove]').addEventListener('click', () => { if (!busy) { photo = null; draw() } })
+
+  // Drag to choose which part of the photo shows.
+  let from: { x: number; y: number; fx: number; fy: number } | null = null
+  canvas.addEventListener('pointerdown', (e) => {
+    if (!photo || busy) return
+    canvas.setPointerCapture(e.pointerId)
+    from = { x: e.clientX, y: e.clientY, fx: photo.fx, fy: photo.fy }
+  })
+  canvas.addEventListener('pointermove', (e) => {
+    if (!from || !photo || busy) return
+    const scale = W / canvas.getBoundingClientRect().width
+    const box = photoBox(photo.image.width, photo.image.height, W, HEIGHT[shape], 0, 0)
+    const slide = (start: number, moved: number, spare: number) => (spare > 1 ? Math.min(1, Math.max(0, start - (moved * scale) / spare)) : start)
+    photo.fx = slide(from.fx, e.clientX - from.x, box.w - W)
+    photo.fy = slide(from.fy, e.clientY - from.y, box.h - HEIGHT[shape])
+    draw()
+  })
+  for (const end of ['pointerup', 'pointercancel']) canvas.addEventListener(end, () => (from = null))
+
+  // Bluesky: check the words, then post
+  function compose(on: boolean) {
+    form.hidden = !on
+    $('.actions').hidden = on
+    error('')
+  }
+  const count = () => {
+    const left = MAX_POST - postLength(text.value)
+    $('[data-count]').textContent = left < 0 ? `${-left} characters too long` : `${left} characters left`
+    if (!busy) $<HTMLButtonElement>('form .cta').disabled = left < 0
+  }
+  text.addEventListener('input', count)
+  $('[data-bluesky]').addEventListener('click', () => {
+    shape = 'post'
+    draw()
+    compose(true)
+    count()
+    form.scrollIntoView({ block: 'end' })
+  })
+  $('[data-cancel]').addEventListener('click', () => { if (!busy) compose(false) })
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault()
+    if (busy || postLength(text.value) > MAX_POST) return
+    busy = true
+    error('')
+    const btn = $<HTMLButtonElement>('form .cta')
+    btn.disabled = text.disabled = true
+    btn.textContent = 'Posting…'
+    try {
+      const uri = await post(text.value.trim(), await getPicture(), altText(card, !!photo))
+      compose(false)
+      $<HTMLAnchorElement>('[data-posted] a').href = postUrl(uri)
+      $('[data-posted]').hidden = false
+      $('[data-bluesky]').hidden = true
+      $('[data-close]').textContent = 'Done'
+    } catch (err) {
+      error(`${problem(err, 'post')} Look at Bluesky first, in case it went through.`)
+    }
+    busy = false
+    text.disabled = false
+    btn.textContent = 'Post to Bluesky'
+    count()
+  })
+
+  $('[data-instagram]').addEventListener('click', async () => {
+    if (busy) return
+    error('')
+    try {
+      const how = await shareImage(await getPicture(), fileName)
+      if (how === 'downloaded') error('This browser has no share menu, so the card was downloaded. You can add it to Instagram from there.')
+    } catch {
+      error('Couldn’t make the picture. Please try again.')
+    }
+  })
+  $('[data-close]').addEventListener('click', close)
+
+  draw()
+  loadFonts().then(() => { if (canvas.isConnected) draw() })
+}

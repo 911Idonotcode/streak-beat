@@ -113,10 +113,10 @@ Workouts are saved publicly in each person’s Bluesky account. That suits manua
 | Public, in the user’s Bluesky account | Private, on the user’s device by default |
 | --- | --- |
 | Name, teams, activity, time, distance, streak | Heart rate and perceived effort |
-| Photos and notes the user adds |  |
+| Notes the user adds, and photos only when posted | Photos not posted |
 
 - Heart rate and effort become public only when the user turns on sharing for that workout. The switch is off each time.
-- The app says plainly, before the first log, that workouts and photos are public.
+- The app says plainly, before the first log, that workouts are public.
 - Data kept on the device is lost if the user changes phones or clears the browser, so a download option matters.
 
 ### Strava, after launch
