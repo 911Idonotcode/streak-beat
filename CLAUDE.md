@@ -1,0 +1,141 @@
+# Streak Beat: build brief
+
+Streak Beat is a phone-friendly web app for keeping a daily fitness streak. `PRD.md` says what to build and why. This file covers how. `screens/` shows the design.
+
+If these disagree, follow: the owner's latest message, then `PRD.md`, then this file, then the screens.
+
+## Working with the owner
+
+- The owner is not a full-time developer. Explain choices in plain words and lead with a recommendation.
+- Keep it simple. Question any feature that slows down logging.
+- Work in phases. Stop after each one so the owner can try it.
+- Ask before changing a rule marked **Decided**.
+
+## Decided
+
+- Bluesky sign-in. Workouts are stored in each user's own Bluesky account and are public.
+- Manual logging only at launch. No Strava code yet.
+- A day counts at 30 minutes or more. Several sessions on one day add up.
+- Active recovery counts the same way. Easy walk, stretching and sauna count in full.
+- A user has 24 hours after a day ends to log it. Yesterday can be logged until midnight tonight.
+- After that, a missed day ends the streak, even for illness or injury. There is no pause.
+- The longest streak stays visible after a reset.
+- Time is entered in minutes and seconds, with 30, 45 and 60 minute quick picks.
+- Heart rate and effort stay on the device unless the user shares them for that workout. The switch starts off every time.
+- Teams have no rankings. Reactions are thumbs up, smile, 💪🏽 and heart.
+
+## Decided for phase 1 (December 27, 2026)
+
+- **Log screen:** "Save workout" stays fixed at the bottom and "Add details" starts closed. The mockup shows it open only so every field is visible.
+- **Sauna:** when Sauna is picked, show "You can split this up or combine it with stretching or an easy walk."
+- **Late logging:** follow the at-risk behavior in "Streak logic" below.
+- **Record names:** use the names in "Data" below.
+- **Editing older workouts:** once the logging window closes (after yesterday), activity, day and time are locked. Distance, note, heart rate and effort can still change, and the workout can still be deleted.
+- **Team tab:** hidden until phase 3.
+- **After saving, until phase 2:** return to Home with a short confirmation. The Done screen comes in phase 2.
+- **Notes and photos:** a note box sits under "Add details". Photos wait for phase 2.
+- **Effort:** saved only if the user moves the slider.
+
+## Code to reuse
+
+The owner's earlier apps are public on GitHub. Copy from them, and do not change those repos.
+
+| Need | Source |
+| --- | --- |
+| Bluesky sign-in | `src/auth.ts` in [shipit](https://github.com/911Idonotcode/shipit) |
+| Sign-in metadata and site address | `vite.config.ts` in shipit |
+| Free hosting | `.github/workflows/deploy.yml` in shipit |
+| Handle look-up while typing | `src/typeahead.ts` in shipit |
+| Saving and reading records | `src/data.ts` in shipit |
+| Teams, invites, reactions (phase 3) | `src/data.ts`, `src/members.ts` and `src/main.ts` in shipit |
+| Share card (phase 2) | `src/share.ts` in shipit |
+| Private data on the device, download and delete | [grit-to-growler](https://github.com/911Idonotcode/grit-to-growler) |
+
+Stack: TypeScript and Vite, no framework, no server, hosted on GitHub Pages.
+
+Do not carry over:
+
+- The movie quotes, holiday theme, training plans or `runadvent` names.
+- The privacy text in shipit. It says photos stay on the device, but saving a picture uploads it to the user's public account.
+- shipit's `client_name`, default site address or storage keys. Streak Beat needs its own.
+
+## Data
+
+Record names, all under `io.github.911idonotcode.streakbeat`:
+
+| Record | Fields |
+| --- | --- |
+| `.profile` | name, units, teams, createdAt |
+| `.workout` | date, activity, durationSeconds, distanceMeters (optional), note (optional), heartRate and effort (only if shared), createdAt |
+| `.team`, `.reaction` | Phase 3 |
+
+- `date` is the user's local calendar date as text, such as `2026-12-27`. Never work it out again from `createdAt`, or travel would move old workouts to other days.
+- Bluesky records can't hold decimals, so round meters and seconds to whole numbers.
+- Create one record per workout, so several can share a day.
+- Store distance in meters and time in seconds. Convert only for display.
+- Work out streaks from the workouts. Do not store the number as the source of truth.
+- Store heart rate and effort on the device, linked to the workout's record. If shared, add them to the public record. If sharing is turned off later, remove them, and tell the user that others may already have seen or copied them.
+- Use storage keys that start with `streakbeat:` and include the user's account ID (DID). All the owner's GitHub Pages apps share one web address, so they can read each other's browser storage.
+- shipit's sign-in library uses one fixed storage name for every app on that address. `vite.config.ts` renames it for Streak Beat, so signing in here does not disturb the owner's other apps. Keep that when updating the library.
+
+## Streak logic
+
+Put this in its own file with no screen code, and write the tests first. Move between days by calendar date, not by adding 24 hours, because clock changes make some days 23 or 25 hours long.
+
+1. Add up the seconds for each `date`. A day qualifies at 1,800 seconds.
+2. If yesterday qualifies, count back from today when today qualifies, or from yesterday when it doesn't.
+3. If yesterday does not qualify and the day before does, the streak is **at risk**. Show the earlier streak with "Log yesterday by midnight to keep your streak."
+4. If neither qualifies, the streak is 1 when today qualifies and 0 when it doesn't.
+5. The longest streak is the longest run of qualifying days ever logged.
+
+Tests to include:
+
+| Case | Expected |
+| --- | --- |
+| 29 min 59 sec | Does not count |
+| 30 min 00 sec | Counts |
+| 10 min walk and 20 min stretching, same day | Counts |
+| 30 min sauna | Counts |
+| Days 1 to 12 done, nothing yet on day 13 | 12, safe until the end of day 14 |
+| Day 13 missed, opened on day 14 | 12, at risk |
+| Day 13 missed, day 14 logged first, then day 13 logged on day 14 | 14 |
+| Day 13 missed, day 14 logged, opened on day 15 | 14 qualifies, so the streak is 1; longest is 12 |
+| Day 13 and day 14 both missed, opened on day 15 | 0; longest is 12 |
+| Log dated two days ago | Refused |
+| Log dated tomorrow | Refused |
+| Month end, year end, leap day and clock changes | Count as normal days |
+| A workout is deleted and the day drops below 30 min | Streak is worked out again |
+
+The app can only enforce the 24-hour limit on its own Log screen. Users own their records and could edit them with other tools. That is acceptable, because there are no rankings or prizes.
+
+## Design
+
+Match `screens/`. The PNG files show the look, and the HTML files hold exact sizes and colors. The HTML is a still picture, not app code. Names and numbers in it are samples.
+
+- Font: Archivo.
+- Colors: ember `#C2410C`, midnight `#14213D`, blue `#2563EB`, recovery green `#15803D`, background `#F5F6F8`, secondary text `#56607A`.
+- Signature element: 30 small bars, one per minute, that fill up as the day's time is logged.
+- Do not use Strava's orange (`#FC5200`), logos or layouts, or Runna's.
+- Buttons are at least 44 px tall. Never use color alone to carry meaning.
+- Screens still to design: sign-in, first use, Settings, streak at risk, and restart after a reset.
+
+## Phases
+
+**Phase 1: solo streak**
+
+- Sign-in with Bluesky, sign-out, and a notice before the first log that workouts are public
+- Home and Log screens
+- Edit and delete a workout
+- Current and longest streak
+- Settings: name, miles or kilometers, download my data, delete my data
+- Deployed to GitHub Pages and usable on an iPhone and an Android phone
+
+Done when all streak tests pass and the owner has logged a real workout from a phone. Also check that signing in here does not sign the user out of the owner's other apps, since they share a web address.
+
+**Phase 2: sharing.** Done screen, streak card, photo, Bluesky post and Instagram sharing. Never put heart rate or effort on the card.
+
+**Phase 3: teams.** Create, invite, join, leave, team view and reactions.
+
+**Phase 4: small test.** 5 to 10 people for two weeks.
+
+**Later: Strava.** Read "Data, privacy and Strava" in `PRD.md` first. Do not start until the owner has a written answer from Strava, because its rules appear to conflict with public storage.
