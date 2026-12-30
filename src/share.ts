@@ -96,6 +96,8 @@ export function drawCard(canvas: HTMLCanvasElement, card: Card, photo: Photo | n
   // In Stories, stay clear of Instagram's own bars at the top and bottom.
   const top = shape === 'story' ? 250 : 64
   const bottom = H - (shape === 'story' ? 300 : 64)
+  const barsTop = bottom - 206
+  const barsEnd = barsTop + 66
   const [cw, ch] = [Math.round(W * scale), Math.round(H * scale)]
   if (canvas.width !== cw) canvas.width = cw
   if (canvas.height !== ch) canvas.height = ch
@@ -105,6 +107,11 @@ export function drawCard(canvas: HTMLCanvasElement, card: Card, photo: Photo | n
   ctx.textBaseline = 'alphabetic'
   ctx.textAlign = 'left'
   ctx.shadowColor = 'transparent'
+
+  const shadow = (blur: number, strength: number) => {
+    ctx.shadowColor = `rgba(20,33,61,${strength})`
+    ctx.shadowBlur = blur * scale // shadows ignore the scale set above
+  }
 
   ctx.fillStyle = '#14213D'
   ctx.fillRect(0, 0, W, H)
@@ -116,14 +123,14 @@ export function drawCard(canvas: HTMLCanvasElement, card: Card, photo: Photo | n
     g.addColorStop(1, 'rgba(20,33,61,0)')
     ctx.fillStyle = g
     ctx.fillRect(0, 0, W, top + 130)
-    g = ctx.createLinearGradient(0, 0, 0, H)
-    g.addColorStop(0.52, 'rgba(20,33,61,0)')
-    g.addColorStop(0.7, 'rgba(20,33,61,.85)')
+    // the photo stays clear down to the bars, and the blue starts below them
+    g = ctx.createLinearGradient(0, barsEnd, 0, H)
+    g.addColorStop(0, 'rgba(20,33,61,0)')
+    g.addColorStop(Math.min(1, 70 / (H - barsEnd)), 'rgba(20,33,61,.82)')
     g.addColorStop(1, 'rgba(20,33,61,.96)')
     ctx.fillStyle = g
-    ctx.fillRect(0, 0, W, H)
-    ctx.shadowColor = 'rgba(20,33,61,.9)'
-    ctx.shadowBlur = 14 * scale // shadows ignore the scale set above
+    ctx.fillRect(0, barsEnd, W, H - barsEnd)
+    shadow(14, 0.9)
   }
 
   ctx.fillStyle = '#FFF'
@@ -152,8 +159,7 @@ export function drawCard(canvas: HTMLCanvasElement, card: Card, photo: Photo | n
   })
 
   // the 30 bars, one per minute
-  const barsTop = bottom - 206
-  ctx.shadowColor = 'transparent'
+  if (photo) shadow(10, 0.7)
   for (let i = 0; i < 30; i++) {
     ctx.fillStyle = i < card.filled ? '#FFB27D' : 'rgba(255,255,255,.28)'
     ctx.beginPath()
@@ -163,7 +169,6 @@ export function drawCard(canvas: HTMLCanvasElement, card: Card, photo: Photo | n
 
   // the big number: larger when there's no photo
   ctx.fillStyle = '#FFF'
-  if (photo) ctx.shadowColor = 'rgba(20,33,61,.9)'
   const text = String(card.streak || card.minutes)
   const beside = card.streak ? ['day', 'streak'] : [card.minutes === 1 ? 'minute' : 'minutes', 'logged']
   const side = photo ? 54 : 66
@@ -177,11 +182,16 @@ export function drawCard(canvas: HTMLCanvasElement, card: Card, photo: Photo | n
   size = Math.round(size * 0.7) // the owner asked for a smaller number
   font(800, size)
   const base = photo ? barsTop - 46 : barsTop - (shape === 'story' ? 200 : 130)
-  ctx.fillText(text, PAD - size * 0.03, base)
   const sx = PAD + ctx.measureText(text).width + 24
-  font(700, side)
-  ctx.fillText(beside[0], sx, base - side * 1.12)
-  ctx.fillText(beside[1], sx, base)
+  // over a photo, layered shadows keep white text readable even on something white
+  for (const blur of photo ? [60, 30, 12] : [0]) {
+    if (photo) shadow(blur, 0.9)
+    font(800, size)
+    ctx.fillText(text, PAD - size * 0.03, base)
+    font(700, side)
+    ctx.fillText(beside[0], sx, base - side * 1.12)
+    ctx.fillText(beside[1], sx, base)
+  }
 }
 
 /** JPEG under Bluesky's image limit. */

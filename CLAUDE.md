@@ -37,7 +37,7 @@ If these disagree, follow: the owner's latest message, then `PRD.md`, then this 
 
 ## Decided for phase 2 (December 28, 2026)
 
-- **Card style:** the photo fills the whole card, darkened by a midnight gradient behind the text. Without a photo, use the plain midnight card.
+- **Card style:** the photo fills the whole card and stays clear down to the 30 bars. The midnight gradient starts below the bars, and the number and bars have a soft shadow so they stay readable. Without a photo, use the plain midnight card.
 - **Card contents:** streak, activity, time, distance and pace. Never heart rate or effort.
 - **Bluesky caption:** filled in (using the workout's message if there is one), and editable before posting.
 - **Shapes:** 4:5 for Bluesky and the Instagram feed, 9:16 for Stories.
