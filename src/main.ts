@@ -45,10 +45,6 @@ const ICON = {
   close: svg('<path d="M6 6l12 12M18 6L6 18"/>', 24, 2.4),
   alert: svg('<path d="M12 4l9 16H3zM12 10v4M12 17v.1"/>', 24, 2.2),
 }
-const bars = (seconds: number) => {
-  const minutes = Math.min(30, Math.floor(seconds / 60))
-  return `<div class="bars" role="img" aria-label="${minutes} of 30 minutes logged today">${Array.from({ length: 30 }, (_, i) => `<span${i < minutes ? ' class="on"' : ''}></span>`).join('')}</div>`
-}
 
 let toastTimer: number | undefined
 function toast(text: string) {
@@ -221,19 +217,6 @@ function weekMark(date: string, now: string, totals: Map<string, number>) {
 function renderHome() {
   const now = today()
   const st = streakStatus(workouts, now)
-  const totals = secondsByDate(workouts)
-  const doneToday = st.todaySeconds >= DAY_GOAL_SECONDS
-  const minutes = Math.floor(st.todaySeconds / 60)
-
-  let message: string
-  if (doneToday) {
-    message = st.atRisk
-      ? `<b>${plural(minutes, 'minute')} today.</b> Today is covered.`
-      : `<b>${plural(minutes, 'minute')} today.</b> Day ${st.current} is done.`
-  } else {
-    const next = st.atRisk ? 'Log yesterday first, then today.' : st.current ? `Move by midnight to reach day ${st.current + 1}.` : 'Move by midnight to start at day 1.'
-    message = `<b>${minutes} of 30 minutes today.</b> ${next}`
-  }
   const yesterdayMin = Math.floor(st.yesterdaySeconds / 60)
   const risk = st.atRisk
     ? `<section class="card risk">
@@ -244,11 +227,8 @@ function renderHome() {
     : ''
 
   app.innerHTML = `<div class="screen has-nav">
-    <header class="bar"><span class="brand">Streak Beat</span><span class="date">${longDate(now)}</span></header>
+    <header class="bar"><h1 class="brand">Streak Beat</h1><span class="date">${longDate(now)}</span></header>
     <main>
-      <section class="card">
-        <div class="progress"><h1 class="h2">${st.current ? `${st.current} day streak` : 'No streak right now'}</h1>${bars(st.todaySeconds)}<p>${message}</p></div>
-      </section>
       ${risk}
       <div class="feed"></div>
       ${workouts.length > feedLimit ? '<button type="button" class="link" data-older>Show older workouts</button>' : ''}

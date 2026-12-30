@@ -70,7 +70,7 @@ The first version covers logging, the streak, sharing and teams. Much of it can 
 
 The core path is three steps: open the app, log a workout, share the streak.
 
-1. **Home:** today’s progress toward 30 minutes, one large “Log workout” button, and a feed of every workout, on or off a streak.
+1. **Home:** one large “Log workout” button, and a feed of every workout, on or off a streak.
 2. **Log:** choose today or yesterday (today is preselected), pick an activity, enter time, save. Everything else sits under “Add details”.
 3. **Done:** the updated streak and a ready-made card to share.
 4. **Streak:** the current streak, its activities, time and distance, and a chart by day, week, month or year.

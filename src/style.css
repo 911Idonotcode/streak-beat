@@ -58,7 +58,6 @@ nav [aria-current] { color: var(--ember); font-weight: 700; }
 .side { font-size: 20px; line-height: 24px; font-weight: 700; }
 .longest { font-size: 14px; line-height: 20px; color: var(--muted); text-align: right; }
 .longest b { color: var(--midnight); white-space: nowrap; }
-.progress { display: flex; flex-direction: column; gap: 10px; }
 .bars { display: flex; justify-content: space-between; height: 28px; }
 .bars span { width: 6px; border-radius: 3px; background: var(--soft); }
 .bars .on { background: var(--blue); }
