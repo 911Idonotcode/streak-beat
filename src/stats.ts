@@ -45,6 +45,27 @@ export function streakTotals(workouts: Workout[], st: StreakStatus): Totals {
   }
 }
 
+export interface AllTime {
+  activities: number
+  seconds: number
+  each: { activity: string; meters: number; seconds: number }[]
+}
+
+/** Everything ever logged. Longest distance first, then the activities with only time. */
+export function allTime(workouts: Workout[]): AllTime {
+  const by = new Map<string, { activity: string; meters: number; seconds: number }>()
+  for (const w of workouts) {
+    const { id } = activityById(w.activity)
+    const sum = by.get(id) ?? { activity: id, meters: 0, seconds: 0 }
+    by.set(id, { activity: id, meters: sum.meters + (w.distanceMeters ?? 0), seconds: sum.seconds + w.durationSeconds })
+  }
+  return {
+    activities: workouts.length,
+    seconds: workouts.reduce((n, w) => n + w.durationSeconds, 0),
+    each: [...by.values()].sort((a, b) => b.meters - a.meters || b.seconds - a.seconds),
+  }
+}
+
 export type Range = 'day' | 'week' | 'month' | 'year'
 export interface Bar {
   /** Short text under the bar; empty where there's no room. */

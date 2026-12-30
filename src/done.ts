@@ -1,39 +1,41 @@
-// The Done screen: the streak card, a photo, and the two ways to share it.
+// The share screen: a card, a photo if the card takes one, and the two ways to share it.
 import { esc } from './format'
 import {
-  HEIGHT, MAX_POST, W, altText, caption, drawCard, loadFonts, loadPhoto, photoBox, postLength, postUrl, shareImage, title, toJpeg,
-  type Card, type Photo, type Shape,
+  HEIGHT, MAX_POST, W, loadFonts, loadPhoto, photoBox, postLength, postUrl, shareImage, toJpeg,
+  type Photo, type Shape,
 } from './share'
 
 interface Options {
-  card: Card
+  heading: string
+  caption: string
+  alt: (photo: boolean) => string
+  drawing: (canvas: HTMLCanvasElement, photo: Photo | null, shape: Shape) => void
   fileName: string
   /** The photo already saved with this workout, if any. */
   saved: (() => Promise<Photo>) | null
-  /** Saves the photo, or removes it. `changed` is false when only its position moved. */
-  savePhoto: (photo: Photo | null, changed: boolean) => Promise<void>
+  /** Saves the photo, or removes it. `changed` is false when only its position moved. Leave out for a card with no photo. */
+  savePhoto?: (photo: Photo | null, changed: boolean) => Promise<void>
   close: () => void
   post: (text: string, image: Blob, alt: string) => Promise<string>
   problem: (e: unknown, doing: string) => string
 }
 
-export function renderDone(app: HTMLElement, { card, fileName, saved, savePhoto, close, post, problem }: Options) {
-  const heading = title(card)
+export function renderDone(app: HTMLElement, { heading, caption, alt, drawing, fileName, saved, savePhoto, close, post, problem }: Options) {
   app.innerHTML = `<div class="screen done">
     <header><h1>${esc(heading)}</h1><p>Your card is ready to share.</p></header>
     <main>
       <div class="switch" role="group" aria-label="Card shape">
         <button type="button" data-shape="post">Post</button><button type="button" data-shape="story">Story</button></div>
       <div class="cardbox"><canvas role="img"></canvas></div>
-      <div class="photo">
+      <div class="photo"${savePhoto ? '' : ' hidden'}>
         <label class="link filebtn"><span data-add>Add a photo</span><input type="file" accept="image/*"></label>
         <button type="button" class="link" data-remove hidden>Remove photo</button>
       </div>
-      <p class="muted center">Photos you save or post are public in your Bluesky account.<span data-tip hidden> Drag the photo to move it, and check it for anything that shows where you live or train.</span></p>
+      <p class="muted center"${savePhoto ? '' : ' hidden'}>Photos you save or post are public in your Bluesky account.<span data-tip hidden> Drag the photo to move it, and check it for anything that shows where you live or train.</span></p>
       <p class="error center" role="alert"></p>
       <button type="button" class="second" data-save hidden>Save photo</button>
       <form class="card" hidden>
-        <label class="field">Your Bluesky post<textarea name="text" rows="4">${esc(caption(card))}</textarea></label>
+        <label class="field">Your Bluesky post<textarea name="text" rows="4">${esc(caption)}</textarea></label>
         <p class="muted" data-count></p>
         <button class="cta">Post to Bluesky</button>
         <button type="button" class="link" data-cancel>Cancel</button>
@@ -64,8 +66,8 @@ export function renderDone(app: HTMLElement, { card, fileName, saved, savePhoto,
   let picture: Promise<Blob> | null = null
   let timer: number | undefined
   function draw() {
-    drawCard(canvas, card, photo, shape)
-    canvas.setAttribute('aria-label', altText(card, !!photo))
+    drawing(canvas, photo, shape)
+    canvas.setAttribute('aria-label', alt(!!photo))
     canvas.classList.toggle('movable', !!photo)
     app.querySelectorAll<HTMLElement>('[data-shape]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.shape === shape)))
     $('[data-add]').textContent = photo ? 'Change photo' : 'Add a photo'
@@ -128,7 +130,7 @@ export function renderDone(app: HTMLElement, { card, fileName, saved, savePhoto,
   for (const end of ['pointerup', 'pointercancel']) canvas.addEventListener(end, () => (from = null))
 
   async function keep() {
-    if (!dirty) return
+    if (!dirty || !savePhoto) return
     await savePhoto(photo, changed)
     dirty = changed = false
     saved = photo ? async () => photo! : null
@@ -177,7 +179,7 @@ export function renderDone(app: HTMLElement, { card, fileName, saved, savePhoto,
     btn.disabled = text.disabled = true
     btn.textContent = 'Posting…'
     try {
-      const uri = await post(text.value.trim(), await getPicture(), altText(card, !!photo))
+      const uri = await post(text.value.trim(), await getPicture(), alt(!!photo))
       compose(false)
       $<HTMLAnchorElement>('[data-posted] a').href = postUrl(uri)
       $('[data-posted]').hidden = false

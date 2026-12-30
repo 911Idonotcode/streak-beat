@@ -10,8 +10,9 @@ import { renderChart } from './chart'
 import { renderDone } from './done'
 import { countMessage, renderFeed, savedPhoto } from './feed'
 import { dayName, duration, effortWord, esc, fromMeters, hours, longDate, pace, plural, toMeters } from './format'
-import { cardFor, toJpeg } from './share'
+import { altText, caption, cardFor, drawCard, title, toJpeg } from './share'
 import { streakTotals, type Range } from './stats'
+import { drawSummary, summaryAlt, summaryCaption, summaryFor } from './summary'
 import { DAY_GOAL_SECONDS, addDays, canLog, localDate, secondsByDate, streakOn, streakStatus, weekOf } from './streak'
 import { attachHandleTypeahead } from './typeahead'
 
@@ -22,7 +23,7 @@ const $ = <T extends HTMLElement = HTMLElement>(sel: string) => app.querySelecto
 const dev = import.meta.env.DEV ? new URLSearchParams(location.search) : null
 const today = () => dev?.get('date') || localDate()
 
-type View = { view: 'home' } | { view: 'streak' } | { view: 'settings' } | { view: 'log'; key?: string; date?: string } | { view: 'done'; key: string }
+type View = { view: 'home' } | { view: 'streak' } | { view: 'settings' } | { view: 'share' } | { view: 'log'; key?: string; date?: string } | { view: 'done'; key: string }
 
 let signedIn: SignIn | null = null
 let store: Store
@@ -81,6 +82,7 @@ function show(v: View) {
   if (v.view === 'log') renderLog(v)
   else if (v.view === 'done') showDone(v.key)
   else if (v.view === 'streak') renderStreak()
+  else if (v.view === 'share') showSummary()
   else if (v.view === 'settings') renderSettings()
   else renderHome()
   window.scrollTo(0, 0)
@@ -297,6 +299,7 @@ function renderStreak() {
         </div>
         ${st.atRisk ? '<p><b>At risk.</b> Log yesterday by midnight to keep it.</p>' : ''}${restart}
       </section>
+      ${workouts.length ? '<button type="button" class="cta" data-share-streak>Share my streak</button>' : ''}
       <div class="two tiles">
         <section class="card"><h2>Activities</h2><p class="figure">${sums.activities}</p></section>
         <section class="card"><h2>Time invested</h2><p class="figure">${hours(sums.seconds)}</p></section>
@@ -310,8 +313,26 @@ function renderStreak() {
       <section class="card chart"></section>
     </main>${nav('streak')}</div>`
   bindNav()
+  app.querySelector('[data-share-streak]')?.addEventListener('click', () => go({ view: 'share' }))
   chartState.anchor = now
   renderChart($('.chart'), workouts, now, chartState)
+}
+
+// ── The streak stats card to share ──
+function showSummary() {
+  if (!workouts.length) return show({ view: 'streak' })
+  const s = summaryFor(workouts, profile.units, today())
+  renderDone(app, {
+    heading: 'Share my streak',
+    caption: summaryCaption(s),
+    alt: () => summaryAlt(s),
+    drawing: (canvas, _photo, shape) => drawSummary(canvas, s, shape),
+    fileName: `streak-beat-stats-${today()}.jpg`,
+    saved: null,
+    close: () => history.back(),
+    post: store.post,
+    problem,
+  })
 }
 
 // ── Done: the card to share ──
@@ -319,8 +340,12 @@ function showDone(key: string) {
   const found = workouts.find((x) => x.key === key)
   if (!found) return show({ view: 'home' })
   let w = found
+  const card = cardFor(w, workouts, profile.units, today())
   renderDone(app, {
-    card: cardFor(w, workouts, profile.units, today()),
+    heading: title(card),
+    caption: caption(card),
+    alt: (photo) => altText(card, photo),
+    drawing: (canvas, photo, shape) => drawCard(canvas, card, photo, shape),
     fileName: `streak-beat-${w.date}.jpg`,
     saved: w.photo ? async () => savedPhoto(await photoBlob(w), w) : null,
     async savePhoto(photo, changed) {

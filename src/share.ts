@@ -86,7 +86,7 @@ export async function loadPhoto(file: Blob, longest = 2000): Promise<Photo> {
   return { image, fx: 0.5, fy: 0.4 }
 }
 
-const FONT = '"Archivo Variable", Archivo, system-ui, sans-serif'
+export const FONT = '"Archivo Variable", Archivo, system-ui, sans-serif'
 export const loadFonts = () =>
   Promise.all([500, 700, 800].map((w) => document.fonts.load(`${w} 40px ${FONT}`, 'day 13'))).catch(() => [])
 

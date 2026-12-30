@@ -59,6 +59,7 @@ These replace the Home design in `screens/1-home.png`.
 - **Message:** up to 140 characters under the card, public, written on the Log screen or in the feed. It replaces the note and is still stored as `note`.
 - **Photos:** saved with the workout in the user's Bluesky account, and public. The app says so next to the photo button, and saves only when the user taps "Save photo" or posts to Bluesky.
 - **Streak tab:** streak, longest streak, number of activities, time, and distance for each activity, all for the current streak. At risk, it counts the streak that can still be saved.
+- **Share my streak:** a button on the Streak tab opens a second card for Bluesky and Instagram. It shows the current streak (or the longest, if there is none), then all-time totals: miles for each activity, or time if it has none. The background is midnight with topographic map lines, and no photo.
 - **Chart:** all active time, not just the current streak. Days with 30 minutes are blue, shorter days gray. Day shows each workout, Week and Month a bar per day, Year a bar per month.
 
 ## Code to reuse
