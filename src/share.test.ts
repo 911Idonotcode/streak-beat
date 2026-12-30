@@ -14,35 +14,42 @@ describe('streak number on the card', () => {
     expect(streakOn(thirteen, '2026-12-28')).toBe(13)
     expect(streakOn(thirteen, '2026-12-27')).toBe(12)
   })
-  it('is 0 for a day under 30 minutes, so there is no card', () => {
-    expect(streakOn(thirteen, '2026-12-29')).toBe(0)
-    expect(cardFor({ ...last, date: '2026-12-29' }, thirteen, 'mi', today)).toBeNull()
+  it('a day under 30 minutes shows its minutes instead', () => {
+    const short: Workout = { ...last, key: 's', activity: 'walk', distanceMeters: undefined, durationSeconds: 1200, date: '2026-12-01' }
+    const c = cardFor(short, [short], 'mi', today)
+    expect(c).toMatchObject({ streak: 0, minutes: 20, filled: 20 })
+    expect(title(c)).toBe('20 minutes logged.')
+    expect(caption(c)).toBe('20 minute walk on Dec 1. #StreakBeat')
+    expect(altText(c, false)).not.toContain('0 day')
   })
 })
 
 describe('card and caption', () => {
-  const card = cardFor(last, thirteen, 'mi', today)!
+  const card = cardFor(last, thirteen, 'mi', today)
   it('shows streak, activity, time, distance and pace', () => {
     expect(card).toMatchObject({ streak: 13, date: 'Dec 28', stats: [['Run', '45 min'], ['Distance', '4.5 mi'], ['Pace', '10:00 /mi']] })
   })
   it('leaves out distance and pace when there is none', () => {
-    expect(cardFor({ ...last, activity: 'sauna', distanceMeters: undefined }, thirteen, 'mi', today)!.stats).toEqual([['Sauna', '45 min']])
+    expect(cardFor({ ...last, activity: 'sauna', distanceMeters: undefined }, thirteen, 'mi', today).stats).toEqual([['Sauna', '45 min']])
   })
   it('fills in the caption', () => {
     expect(caption(card)).toBe('Day 13. Streak alive. 45 minute run today. #StreakBeat')
   })
+  it('uses the message in the caption when there is one', () => {
+    expect(caption(cardFor({ ...last, note: 'Windy but worth it.' }, thirteen, 'mi', today))).toBe('Day 13. Streak alive. Windy but worth it. #StreakBeat')
+  })
   it('says yesterday, and names older days', () => {
-    expect(caption(cardFor({ ...last, date: '2026-12-27' }, thirteen, 'mi', today)!)).toContain('45 minute run yesterday.')
-    expect(caption(cardFor({ ...last, date: '2026-12-20' }, thirteen, 'mi', today)!)).toContain('45 minute run on Dec 20.')
+    expect(caption(cardFor({ ...last, date: '2026-12-27' }, thirteen, 'mi', today))).toContain('45 minute run yesterday.')
+    expect(caption(cardFor({ ...last, date: '2026-12-20' }, thirteen, 'mi', today))).toContain('45 minute run on Dec 20.')
   })
   it('day 1 starts a streak, and a finished streak is not called alive', () => {
-    expect(title(cardFor(thirteen[0], thirteen.slice(0, 1), 'mi', '2026-12-16')!)).toBe('Day 1. Streak started.')
-    expect(title(cardFor(last, thirteen, 'mi', '2027-01-05')!)).toBe('Day 13.')
+    expect(title(cardFor(thirteen[0], thirteen.slice(0, 1), 'mi', '2026-12-16'))).toBe('Day 1. Streak started.')
+    expect(title(cardFor(last, thirteen, 'mi', '2027-01-05'))).toBe('Day 13.')
   })
-  it('never carries heart rate, effort or the note, even when shared on the workout', () => {
-    const c = cardFor({ ...last, heartRate: 151, effort: 9, note: 'private thoughts' }, thirteen, 'mi', today)!
+  it('never carries heart rate or effort, even when shared on the workout', () => {
+    const c = cardFor({ ...last, heartRate: 151, effort: 9 }, thirteen, 'mi', today)
     const all = JSON.stringify(c) + caption(c) + altText(c, true)
-    expect(all).not.toMatch(/151|effort|heart|private thoughts/i)
+    expect(all).not.toMatch(/151|effort|heart/i)
     expect(c).toEqual(card)
   })
 })

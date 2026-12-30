@@ -2,18 +2,24 @@
 import { RichText, type Agent } from '@atproto/api'
 import { activityById } from './config'
 import type { Units, Workout } from './data'
-import { duration, fromMeters, pace, shortDate } from './format'
-import { addDays, streakOn, streakStatus } from './streak'
+import { duration, fromMeters, pace, plural, shortDate } from './format'
+import { addDays, secondsByDate, streakOn, streakStatus } from './streak'
 
 export const W = 1080
 export type Shape = 'post' | 'story'
 /** 4:5 for Bluesky and the Instagram feed, 9:16 for Stories. */
 export const HEIGHT: Record<Shape, number> = { post: 1350, story: 1920 }
 export const MAX_POST = 300
+export const MAX_MESSAGE = 140
 
-/** Everything the card may show. Heart rate, effort and notes are deliberately not here. */
+/** Everything the card may show. Heart rate and effort are deliberately not here. */
 export interface Card {
+  /** 0 when the day is under 30 minutes. The card then shows this workout's minutes. */
   streak: number
+  minutes: number
+  /** Bars filled in, one per minute of the day, up to 30. */
+  filled: number
+  message?: string
   alive: boolean
   date: string
   when: string
@@ -21,10 +27,10 @@ export interface Card {
   stats: [string, string][]
 }
 
-/** The card for a workout, or null when its day is under 30 minutes. */
-export function cardFor(w: Workout, workouts: Workout[], units: Units, today: string): Card | null {
+export function cardFor(w: Workout, workouts: Workout[], units: Units, today: string): Card {
   const streak = streakOn(workouts, w.date)
-  if (!streak) return null
+  const minutes = Math.max(1, Math.floor(w.durationSeconds / 60))
+  const day = secondsByDate(workouts).get(w.date) ?? 0
   const now = streakStatus(workouts, today)
   const activity = activityById(w.activity)
   const date = shortDate(w.date)
@@ -34,18 +40,25 @@ export function cardFor(w: Workout, workouts: Workout[], units: Units, today: st
   }
   return {
     streak,
-    alive: now.current > 0 && w.date > addDays(now.safeUntil!, -2 - now.current),
+    minutes,
+    filled: Math.min(30, Math.floor(day / 60)),
+    message: w.note,
+    alive: streak > 0 && now.current > 0 && w.date > addDays(now.safeUntil!, -2 - now.current),
     date,
     when: w.date === today ? 'today' : w.date === addDays(today, -1) ? 'yesterday' : `on ${date}`,
-    phrase: `${Math.max(1, Math.floor(w.durationSeconds / 60))} minute ${activity.phrase}`,
+    phrase: `${minutes} minute ${activity.phrase}`,
     stats,
   }
 }
 
-export const title = (c: Card) => `Day ${c.streak}.${!c.alive ? '' : c.streak === 1 ? ' Streak started.' : ' Streak alive.'}`
-export const caption = (c: Card) => `${title(c)} ${c.phrase} ${c.when}. #StreakBeat`
+export const title = (c: Card) => !c.streak ? `${plural(c.minutes, 'minute')} logged.` : `Day ${c.streak}.${!c.alive ? '' : c.streak === 1 ? ' Streak started.' : ' Streak alive.'}`
+export function caption(c: Card): string {
+  const did = `${c.phrase} ${c.when}.`
+  const parts = c.streak ? [title(c), c.message || did] : [did, c.message]
+  return [...parts, '#StreakBeat'].filter(Boolean).join(' ')
+}
 export const altText = (c: Card, photo: boolean) =>
-  `Streak Beat card${photo ? ' over a photo' : ''}: ${c.streak} day streak, ${c.date}. ${c.stats.map((s) => s.join(' ')).join(', ')}.`
+  `Streak Beat card${photo ? ' over a photo' : ''}: ${c.streak ? `${c.streak} day streak` : `${plural(c.minutes, 'minute')} logged`}, ${c.date}. ${c.stats.map((s) => s.join(' ')).join(', ')}.`
 
 // ── drawing ──
 export interface Photo {
@@ -62,9 +75,9 @@ export function photoBox(pw: number, ph: number, w: number, h: number, fx: numbe
 }
 
 /** Redraws the photo at a workable size. This also drops hidden data, such as the location. */
-export async function loadPhoto(file: File): Promise<Photo> {
+export async function loadPhoto(file: Blob, longest = 2000): Promise<Photo> {
   const bmp = await createImageBitmap(file, { imageOrientation: 'from-image' })
-  const s = Math.min(1, 2400 / Math.max(bmp.width, bmp.height))
+  const s = Math.min(1, longest / Math.max(bmp.width, bmp.height))
   const image = document.createElement('canvas')
   image.width = Math.max(1, Math.round(bmp.width * s))
   image.height = Math.max(1, Math.round(bmp.height * s))
@@ -77,15 +90,17 @@ const FONT = '"Archivo Variable", Archivo, system-ui, sans-serif'
 export const loadFonts = () =>
   Promise.all([500, 700, 800].map((w) => document.fonts.load(`${w} 40px ${FONT}`, 'day 13'))).catch(() => [])
 
-export function drawCard(canvas: HTMLCanvasElement, card: Card, photo: Photo | null, shape: Shape) {
+export function drawCard(canvas: HTMLCanvasElement, card: Card, photo: Photo | null, shape: Shape, scale = 1) {
   const H = HEIGHT[shape]
   const PAD = 72
   // In Stories, stay clear of Instagram's own bars at the top and bottom.
   const top = shape === 'story' ? 250 : 64
   const bottom = H - (shape === 'story' ? 300 : 64)
-  if (canvas.width !== W) canvas.width = W
-  if (canvas.height !== H) canvas.height = H
+  const [cw, ch] = [Math.round(W * scale), Math.round(H * scale)]
+  if (canvas.width !== cw) canvas.width = cw
+  if (canvas.height !== ch) canvas.height = ch
   const ctx = canvas.getContext('2d')!
+  ctx.setTransform(cw / W, 0, 0, ch / H, 0, 0)
   const font = (weight: number, size: number) => (ctx.font = `${weight} ${size}px ${FONT}`)
   ctx.textBaseline = 'alphabetic'
   ctx.textAlign = 'left'
@@ -108,7 +123,7 @@ export function drawCard(canvas: HTMLCanvasElement, card: Card, photo: Photo | n
     ctx.fillStyle = g
     ctx.fillRect(0, 0, W, H)
     ctx.shadowColor = 'rgba(20,33,61,.9)'
-    ctx.shadowBlur = 14
+    ctx.shadowBlur = 14 * scale // shadows ignore the scale set above
   }
 
   ctx.fillStyle = '#FFF'
@@ -138,19 +153,22 @@ export function drawCard(canvas: HTMLCanvasElement, card: Card, photo: Photo | n
 
   // the 30 bars, one per minute
   const barsTop = bottom - 206
-  ctx.fillStyle = '#FFB27D'
+  ctx.shadowColor = 'transparent'
   for (let i = 0; i < 30; i++) {
+    ctx.fillStyle = i < card.filled ? '#FFB27D' : 'rgba(255,255,255,.28)'
     ctx.beginPath()
     ctx.roundRect(PAD + (i * (W - PAD * 2 - 16)) / 29, barsTop, 16, 66, 8)
     ctx.fill()
   }
 
-  // the streak number: larger when there's no photo, as in the Done design
+  // the big number: larger when there's no photo, as in the Done design
   ctx.fillStyle = '#FFF'
-  const text = String(card.streak)
+  if (photo) ctx.shadowColor = 'rgba(20,33,61,.9)'
+  const text = String(card.streak || card.minutes)
+  const beside = card.streak ? ['day', 'streak'] : [card.minutes === 1 ? 'minute' : 'minutes', 'logged']
   const side = photo ? 54 : 66
   font(700, side)
-  const sideWidth = ctx.measureText('streak').width
+  const sideWidth = Math.max(...beside.map((t) => ctx.measureText(t).width))
   let size = photo ? 300 : 560
   font(800, size)
   const room = W - PAD * 2 - sideWidth - 28
@@ -161,8 +179,8 @@ export function drawCard(canvas: HTMLCanvasElement, card: Card, photo: Photo | n
   ctx.fillText(text, PAD - size * 0.03, base)
   const sx = PAD + ctx.measureText(text).width + 24
   font(700, side)
-  ctx.fillText('day', sx, base - side * 1.12)
-  ctx.fillText('streak', sx, base)
+  ctx.fillText(beside[0], sx, base - side * 1.12)
+  ctx.fillText(beside[1], sx, base)
 }
 
 /** JPEG under Bluesky's image limit. */

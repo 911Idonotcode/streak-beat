@@ -18,7 +18,12 @@ export interface WorkoutRecord {
   activity: string
   durationSeconds: number
   distanceMeters?: number
+  /** The message under the card. Named `note` in the record since phase 1. */
   note?: string
+  /** A photo stored in the user's account, and which part of it the card shows (0 to 100). */
+  photo?: unknown
+  photoX?: number
+  photoY?: number
   /** Present only when the user shared them for this workout. */
   heartRate?: number
   effort?: number
@@ -43,6 +48,9 @@ export interface Store {
   listWorkouts(): Promise<Workout[]>
   saveWorkout(w: Workout): Promise<void>
   deleteWorkout(key: string): Promise<void>
+  /** Stores a photo in the user's account. It is kept only once a workout refers to it. */
+  uploadPhoto(image: Blob): Promise<unknown>
+  getPhoto(photo: unknown): Promise<Blob>
   /** Makes a public Bluesky post and returns its address. */
   post(text: string, image: Blob, alt: string): Promise<string>
   /** Removes every Streak Beat record. Bluesky posts and other apps are left alone. */
@@ -54,6 +62,13 @@ export const newKey = () => 'w' + Date.now().toString(36) + Math.random().toStri
 const wholeNumber = (v: unknown, min: number, max: number) =>
   typeof v === 'number' && Number.isFinite(v) && v >= min && v <= max ? Math.round(v) : undefined
 
+/** The stored photo's ID, whether read raw or through the API client. */
+export function photoId(photo: unknown): string | null {
+  const ref = (photo as { ref?: { $link?: string } } | null | undefined)?.ref
+  if (!ref || typeof ref !== 'object') return null
+  return ref.$link ?? String(ref)
+}
+
 /** Other tools can edit these records, so check them before use. */
 export function parseWorkout(key: string, value: unknown): Workout | null {
   const v = (value ?? {}) as Record<string, unknown>
@@ -61,7 +76,9 @@ export function parseWorkout(key: string, value: unknown): Workout | null {
   if (typeof v.date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(v.date) || !durationSeconds) return null
   const t = new Date(`${v.date}T00:00:00Z`)
   if (Number.isNaN(t.getTime()) || t.toISOString().slice(0, 10) !== v.date) return null
+  const photo = photoId(v.photo) ? { photo: v.photo, photoX: wholeNumber(v.photoX, 0, 100), photoY: wholeNumber(v.photoY, 0, 100) } : {}
   return {
+    ...photo,
     key,
     date: v.date,
     activity: typeof v.activity === 'string' ? v.activity : 'other',
@@ -124,6 +141,14 @@ export function blueskyStore(agent: Agent, did: string): Store {
     },
     async deleteWorkout(key) {
       await repo.deleteRecord({ repo: did, collection: COLLECTION_WORKOUT, rkey: key })
+    },
+    async uploadPhoto(image) {
+      const res = await agent.uploadBlob(new Uint8Array(await image.arrayBuffer()), { encoding: 'image/jpeg' })
+      return res.data.blob
+    },
+    async getPhoto(photo) {
+      const res = await agent.com.atproto.sync.getBlob({ did, cid: photoId(photo)! })
+      return new Blob([res.data as Uint8Array<ArrayBuffer>], { type: 'image/jpeg' })
     },
     post: (text, image, alt) => postToBluesky(agent, text, image, alt),
     async deleteAll() {

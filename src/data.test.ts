@@ -86,6 +86,19 @@ describe('records', () => {
     a.offline(true)
     await expect(a.store.getProfile()).rejects.toThrow('offline')
   })
+  it('keeps a saved photo when the workout is edited, and reads it back', async () => {
+    const a = account()
+    const photo = { $type: 'blob', ref: { $link: 'bafkphoto' }, mimeType: 'image/jpeg', size: 9 }
+    await a.store.saveWorkout({ ...w(), photo, photoX: 50, photoY: 40 })
+    const [read] = await a.store.listWorkouts()
+    expect(read).toMatchObject({ photoX: 50, photoY: 40 })
+    await saveWithPrivacy(a.store, { ...read, note: 'hi' }, { heartRate: 150 }, false)
+    expect(only(a)).toMatchObject({ photo, photoX: 50, photoY: 40, note: 'hi' })
+    expect(only(a)).not.toHaveProperty('heartRate')
+  })
+  it('ignores something in the photo field that is not a photo', () => {
+    expect(parseWorkout('x', { date: '2026-02-20', durationSeconds: 60, photo: 'hello', photoX: 1 })!.photo).toBeUndefined()
+  })
   it('skips broken records', () => {
     expect(parseWorkout('x', { date: '2026-02-30', durationSeconds: 1800 })).toBeNull()
     expect(parseWorkout('x', { date: '2026-02-20', durationSeconds: 'lots' })).toBeNull()

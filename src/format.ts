@@ -15,6 +15,12 @@ export function duration(seconds: number): string {
   return s ? `${m}:${pad(s)} min` : `${m} min`
 }
 
+/** Longer totals, such as "9 h 15 min". */
+export function hours(seconds: number): string {
+  const m = Math.floor(seconds / 60)
+  return m < 60 ? `${m} min` : m % 60 ? `${Math.floor(m / 60)} h ${m % 60} min` : `${m / 60} h`
+}
+
 export const toMeters = (n: number, u: Units) => Math.round(n * METERS[u])
 /** Up to two decimals, with no trailing zeros. */
 export const fromMeters = (m: number, u: Units) => String(Number((m / METERS[u]).toFixed(2)))

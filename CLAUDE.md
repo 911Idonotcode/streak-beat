@@ -30,23 +30,35 @@ If these disagree, follow: the owner's latest message, then `PRD.md`, then this 
 - **Sauna:** when Sauna is picked, show "You can split this up or combine it with stretching or an easy walk."
 - **Late logging:** follow the at-risk behavior in "Streak logic" below.
 - **Record names:** use the names in "Data" below.
-- **Editing older workouts:** once the logging window closes (after yesterday), activity, day and time are locked. Distance, note, heart rate and effort can still change, and the workout can still be deleted.
+- **Editing older workouts:** once the logging window closes (after yesterday), activity, day and time are locked. Distance, message, heart rate and effort can still change, and the workout can still be deleted.
 - **Team tab:** hidden until phase 3.
-- **Notes and photos:** a note box sits under "Add details". Photos are added on the Done screen.
+- **Photos:** added on the Done screen, or later from the feed.
 - **Effort:** saved only if the user moves the slider.
 
 ## Decided for phase 2 (December 28, 2026)
 
 - **Card style:** the photo fills the whole card, darkened by a midnight gradient behind the text. Without a photo, use the plain midnight card.
-- **Card contents:** streak, activity, time, distance and pace. Never heart rate, effort or the note.
-- **Bluesky caption:** filled in, and editable before posting.
+- **Card contents:** streak, activity, time, distance and pace. Never heart rate or effort.
+- **Bluesky caption:** filled in (using the workout's message if there is one), and editable before posting.
 - **Shapes:** 4:5 for Bluesky and the Instagram feed, 9:16 for Stories.
 - **Instagram:** through the phone's share menu, because a website can't post there directly.
 
 Chosen while building, open to change:
 
-- The Done screen appears after a new workout when its day has 30 minutes and the streak isn't at risk. Otherwise the app returns Home. Any workout on a qualifying day can be shared later from its edit screen.
-- The photo is used only on the card. It becomes public only if the user posts or shares it, and is not saved with the workout. Phase 3 needs to revisit this, because the Team design shows photos.
+- The Done screen appears after a new workout when its day has 30 minutes and the streak isn't at risk. Otherwise the app returns Home. Any workout can be shared later from the feed.
+
+## Decided for the feed and Streak tab (December 30, 2026)
+
+These replace the Home design in `screens/1-home.png`.
+
+- **Tabs:** Home, Streak, Settings.
+- **Home** is a feed of every workout, newest first, on the 4:5 card, whether or not there is a streak. Today's progress and the at-risk warning sit above it. "Log workout" stays fixed at the bottom.
+- **Days under 30 minutes:** the card shows the workout's minutes as the big number.
+- **Days with no workout:** a line such as "2 rest days". Today and yesterday are never called rest days, because they can still be logged.
+- **Message:** up to 140 characters under the card, public, written on the Log screen or in the feed. It replaces the note and is still stored as `note`.
+- **Photos:** saved with the workout in the user's Bluesky account, and public. The app says so next to the photo button, and saves only when the user taps "Save photo" or posts to Bluesky.
+- **Streak tab:** streak, longest streak, number of activities, time, and distance for each activity, all for the current streak. At risk, it counts the streak that can still be saved.
+- **Chart:** all active time, not just the current streak. Days with 30 minutes are blue, shorter days gray. Day shows each workout, Week and Month a bar per day, Year a bar per month.
 
 ## Code to reuse
 
@@ -78,7 +90,7 @@ Record names, all under `io.github.911idonotcode.streakbeat`:
 | Record | Fields |
 | --- | --- |
 | `.profile` | name, units, teams, createdAt |
-| `.workout` | date, activity, durationSeconds, distanceMeters (optional), note (optional), heartRate and effort (only if shared), createdAt |
+| `.workout` | date, activity, durationSeconds, distanceMeters (optional), note (optional), photo with photoX and photoY (optional), heartRate and effort (only if shared), createdAt |
 | `.team`, `.reaction` | Phase 3 |
 
 - `date` is the user's local calendar date as text, such as `2026-12-27`. Never work it out again from `createdAt`, or travel would move old workouts to other days.

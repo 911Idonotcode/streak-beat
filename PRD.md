@@ -70,11 +70,12 @@ The first version covers logging, the streak, sharing and teams. Much of it can 
 
 The core path is three steps: open the app, log a workout, share the streak.
 
-1. **Home:** the streak number, today’s progress toward 30 minutes, and one large “Log workout” button.
+1. **Home:** today’s progress toward 30 minutes, one large “Log workout” button, and a feed of every workout, on or off a streak.
 2. **Log:** choose today or yesterday (today is preselected), pick an activity, enter time, save. Everything else sits under “Add details”.
 3. **Done:** the updated streak and a ready-made card to share.
-4. **Team:** teammates’ streaks and pictures, with reactions.
-5. **Settings:** name, units, privacy and data controls.
+4. **Streak:** the current streak, its activities, time and distance, and a chart by day, week, month or year.
+5. **Team:** teammates’ streaks and pictures, with reactions.
+6. **Settings:** name, units, privacy and data controls.
 
 | Field | Required | Notes |
 | --- | --- | --- |
@@ -84,7 +85,7 @@ The core path is three steps: open the app, log a workout, share the streak.
 | Pace | Automatic | Worked out from time and distance |
 | Average heart rate | No | Beats per minute; private unless the user shares it |
 | Perceived effort | No | 1 (very easy) to 10 (all out); saved only if the user sets it; private unless the user shares it |
-| Photo and note | No | Note arrives with the solo streak, photo with sharing. Photo can appear on the streak card |
+| Photo and message | No | Message is up to 140 characters. Photo appears on the workout’s card |
 
 ## Look and feel
 
@@ -113,7 +114,7 @@ Workouts are saved publicly in each person’s Bluesky account. That suits manua
 | Public, in the user’s Bluesky account | Private, on the user’s device by default |
 | --- | --- |
 | Name, teams, activity, time, distance, streak | Heart rate and perceived effort |
-| Notes the user adds, and photos only when posted | Photos not posted |
+| Messages and photos the user saves |  |
 
 - Heart rate and effort become public only when the user turns on sharing for that workout. The switch is off each time.
 - The app says plainly, before the first log, that workouts are public.

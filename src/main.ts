@@ -3,13 +3,16 @@ import './style.css'
 import { initSession, isSignInExpired, signIn, signOut, type Session as SignIn } from './auth'
 import { ACTIVITIES, activityById } from './config'
 import {
-  blueskyStore, clearPrivate, loadPrivate, newKey, savePrivate, saveWithPrivacy,
+  blueskyStore, clearPrivate, loadPrivate, newKey, photoId, savePrivate, saveWithPrivacy,
   type PrivateStats, type Profile, type Store, type Units, type Workout,
 } from './data'
+import { renderChart } from './chart'
 import { renderDone } from './done'
-import { dayName, duration, effortWord, esc, fromMeters, longDate, pace, plural, toMeters } from './format'
-import { cardFor } from './share'
-import { DAY_GOAL_SECONDS, addDays, canLog, localDate, secondsByDate, streakStatus, weekOf } from './streak'
+import { countMessage, renderFeed, savedPhoto } from './feed'
+import { dayName, duration, effortWord, esc, fromMeters, hours, longDate, pace, plural, toMeters } from './format'
+import { cardFor, toJpeg } from './share'
+import { streakTotals, type Range } from './stats'
+import { DAY_GOAL_SECONDS, addDays, canLog, localDate, secondsByDate, streakOn, streakStatus, weekOf } from './streak'
 import { attachHandleTypeahead } from './typeahead'
 
 const app = document.querySelector<HTMLElement>('#app')!
@@ -19,7 +22,7 @@ const $ = <T extends HTMLElement = HTMLElement>(sel: string) => app.querySelecto
 const dev = import.meta.env.DEV ? new URLSearchParams(location.search) : null
 const today = () => dev?.get('date') || localDate()
 
-type View = { view: 'home' } | { view: 'settings' } | { view: 'log'; key?: string; date?: string } | { view: 'done'; key: string }
+type View = { view: 'home' } | { view: 'streak' } | { view: 'settings' } | { view: 'log'; key?: string; date?: string } | { view: 'done'; key: string }
 
 let signedIn: SignIn | null = null
 let store: Store
@@ -27,7 +30,8 @@ let profile: Profile
 let workouts: Workout[] = []
 let current: View = { view: 'home' }
 let shownOn = ''
-let showAll = false
+let feedLimit = 10
+let homeScroll = 0
 
 const newestFirst = (a: Workout, b: Workout) => b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt)
 
@@ -36,9 +40,9 @@ const svg = (body: string, size = 24, width = 2) =>
   `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${width}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${body}</svg>`
 const ICON = {
   home: svg('<path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/>', 24, 2.2),
+  streak: svg('<path d="M5 20v-6M10 20v-9M15 20V8M20 20V4"/>', 24, 2.6),
   settings: svg('<path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.5"/><circle cx="8" cy="17" r="2.5"/>'),
   close: svg('<path d="M6 6l12 12M18 6L6 18"/>', 24, 2.4),
-  chevron: svg('<path d="M9 6l6 6-6 6"/>', 20, 2.2),
   alert: svg('<path d="M12 4l9 16H3zM12 10v4M12 17v.1"/>', 24, 2.2),
 }
 const bars = (seconds: number) => {
@@ -62,39 +66,47 @@ const problem = (e: unknown, doing: string) =>
 
 // ── moving between screens (the phone's back button works too) ──
 function go(v: View) {
+  if (current.view === 'home') homeScroll = window.scrollY
   document.querySelector('#toast')!.classList.remove('show')
   history.pushState(v, '')
   show(v)
 }
 const closeLog = () => history.back()
 window.addEventListener('popstate', (e) => {
-  if (store && profile) show((e.state as View | null) ?? { view: 'home' })
+  if (!store || !profile) return
+  const v = (e.state as View | null) ?? { view: 'home' }
+  show(v)
+  if (v.view === 'home') window.scrollTo(0, homeScroll) // back to the same place in the feed
 })
+history.scrollRestoration = 'manual'
 function show(v: View) {
   current = v
   shownOn = today()
   if (v.view === 'log') renderLog(v)
   else if (v.view === 'done') showDone(v.key)
+  else if (v.view === 'streak') renderStreak()
   else if (v.view === 'settings') renderSettings()
   else renderHome()
   window.scrollTo(0, 0)
 }
 // Coming back to the app on a new day must not show yesterday's numbers.
 const refreshDay = () => {
-  if (store && profile && current.view === 'home' && shownOn !== today()) show(current)
+  const watching = current.view === 'streak' || (current.view === 'home' && !app.querySelector('.feed form'))
+  if (store && profile && watching && shownOn !== today()) show(current)
 }
 document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshDay() })
 setInterval(refreshDay, 30_000)
 
-function nav(active: 'home' | 'settings') {
-  const tab = (id: 'home' | 'settings', name: string) =>
+type Tab = 'home' | 'streak' | 'settings'
+function nav(active: Tab) {
+  const tab = (id: Tab, name: string) =>
     `<button type="button" data-tab="${id}"${active === id ? ' aria-current="page"' : ''}>${ICON[id]}${name}</button>`
-  return `<nav aria-label="Main">${tab('home', 'Home')}${tab('settings', 'Settings')}</nav>`
+  return `<nav aria-label="Main">${tab('home', 'Home')}${tab('streak', 'Streak')}${tab('settings', 'Settings')}</nav>`
 }
 function bindNav() {
   app.querySelectorAll<HTMLElement>('[data-tab]').forEach((b) =>
     b.addEventListener('click', () => {
-      if (b.dataset.tab !== current.view) go({ view: b.dataset.tab as 'home' | 'settings' })
+      if (b.dataset.tab !== current.view) go({ view: b.dataset.tab as Tab })
     }),
   )
 }
@@ -152,7 +164,7 @@ function renderWelcome(suggested: string) {
       </section>
       <section class="card">
         <h2>Your workouts are public</h2>
-        <p>Your name, activities, times, distances and notes are saved in your Bluesky account, where anyone can see them.</p>
+        <p>Your name, activities, times, distances, messages and saved photos are kept in your Bluesky account, where anyone can see them.</p>
         <p>Heart rate and effort stay on this phone unless you choose to share them for a workout.</p>
       </section>
       <p class="error" role="alert"></p>
@@ -222,8 +234,6 @@ function renderHome() {
     const next = st.atRisk ? 'Log yesterday first, then today.' : st.current ? `Move by midnight to reach day ${st.current + 1}.` : 'Move by midnight to start at day 1.'
     message = `<b>${minutes} of 30 minutes today.</b> ${next}`
   }
-  const restart = !st.current && st.longest ? `<p class="muted">Your longest streak, ${plural(st.longest, 'day')}, is still yours. Start again whenever you’re ready.</p>` : ''
-
   const yesterdayMin = Math.floor(st.yesterdaySeconds / 60)
   const risk = st.atRisk
     ? `<section class="card risk">
@@ -233,51 +243,119 @@ function renderHome() {
       </section>`
     : ''
 
-  const sorted = [...workouts].sort(newestFirst)
-  const listed = showAll ? sorted : sorted.slice(0, 3)
-  const rows = listed
-    .map((w) => {
-      const a = activityById(w.activity)
-      const sub = [dayName(w.date, now) + (a.recovery ? ', active recovery' : ''), w.distanceMeters ? `${fromMeters(w.distanceMeters, profile.units)} ${profile.units}` : ''].filter(Boolean).join(' · ')
-      return `<button type="button" class="card row" data-edit="${esc(w.key)}" aria-label="Edit ${esc(a.name)}, ${esc(sub)}, ${duration(w.durationSeconds)}">
-        <span><strong>${esc(a.name)}</strong><small>${esc(sub)}</small></span><b>${duration(w.durationSeconds)}</b>${ICON.chevron}</button>`
-    })
-    .join('')
-
   app.innerHTML = `<div class="screen has-nav">
     <header class="bar"><span class="brand">Streak Beat</span><span class="date">${longDate(now)}</span></header>
     <main>
-      <section class="card streak">
-        <div class="top">
-          <h1><span class="num len${String(st.current).length}">${st.current}</span><span class="side">day<br>streak</span></h1>
-          <p class="longest">Longest<br><b>${plural(st.longest, 'day')}</b></p>
-        </div>
-        <div class="progress">${bars(st.todaySeconds)}<p>${message}</p>${restart}</div>
+      <section class="card">
+        <div class="progress"><h1 class="h2">${st.current ? `${st.current} day streak` : 'No streak right now'}</h1>${bars(st.todaySeconds)}<p>${message}</p></div>
       </section>
       ${risk}
+      <div class="feed"></div>
+      ${workouts.length > feedLimit ? '<button type="button" class="link" data-older>Show older workouts</button>' : ''}
+      ${workouts.length ? '' : '<section class="card"><h2>Your workouts will show up here</h2><p>Each one gets its own card, whether or not you’re on a streak.</p></section>'}
+    </main>
+    <div class="dock"><button type="button" class="cta" data-log>Log workout</button></div>
+    ${nav('home')}</div>`
+  bindNav()
+  renderFeed($('.feed'), {
+    workouts, units: profile.units, today: now, limit: feedLimit, problem,
+    photo: photoBlob,
+    async saveMessage(w, message) {
+      const next: Workout = { ...w, note: message || undefined }
+      await store.saveWorkout(next)
+      workouts = workouts.map((x) => (x.key === w.key ? next : x))
+      return next
+    },
+    share: (key) => go({ view: 'done', key }),
+    edit: (key) => go({ view: 'log', key }),
+  })
+  $('[data-log]').addEventListener('click', () => go({ view: 'log' }))
+  app.querySelector('[data-yesterday]')?.addEventListener('click', () => go({ view: 'log', date: addDays(now, -1) }))
+  app.querySelector('[data-older]')?.addEventListener('click', () => {
+    const y = window.scrollY
+    feedLimit += 20
+    renderHome()
+    window.scrollTo(0, y)
+  })
+}
+
+/** Photos already fetched, still compressed, so scrolling back doesn't fetch them again. */
+const photos = new Map<string, Promise<Blob>>()
+function photoBlob(w: Workout): Promise<Blob> {
+  const id = photoId(w.photo)!
+  let p = photos.get(id)
+  if (!p) {
+    p = store.getPhoto(w.photo)
+    photos.set(id, p)
+    p.catch(() => photos.delete(id))
+    if (photos.size > 40) photos.delete(photos.keys().next().value!)
+  }
+  return p
+}
+
+// ── Streak: everything about the current streak ──
+const chartState: { range: Range; anchor: string } = { range: 'week', anchor: '' }
+
+function renderStreak() {
+  const now = today()
+  const st = streakStatus(workouts, now)
+  const sums = streakTotals(workouts, st)
+  const totals = secondsByDate(workouts)
+  const u = profile.units
+  const restart = !st.current && st.longest ? `<p class="muted">Your longest streak, ${plural(st.longest, 'day')}, is still yours. Start again whenever you’re ready.</p>` : ''
+
+  const distances = sums.distance
+    .map((d) => `<li><span>${activityById(d.activity).name}</span><b>${fromMeters(d.meters, u)} ${u}</b></li>`)
+    .join('')
+  app.innerHTML = `<div class="screen has-nav">
+    <header class="bar"><h1 class="title">Streak</h1></header>
+    <main>
+      <section class="card streak">
+        <div class="top">
+          <h2 class="count"><span class="num len${String(st.current).length}">${st.current}</span><span class="side">day<br>streak</span></h2>
+          <p class="longest">Longest<br><b>${plural(st.longest, 'day')}</b></p>
+        </div>
+        ${st.atRisk ? '<p><b>At risk.</b> Log yesterday by midnight to keep it.</p>' : ''}${restart}
+      </section>
+      <div class="two tiles">
+        <section class="card"><h2>Activities</h2><p class="figure">${sums.activities}</p></section>
+        <section class="card"><h2>Time invested</h2><p class="figure">${hours(sums.seconds)}</p></section>
+      </div>
+      <section class="card"><h2>Distance</h2>${distances ? `<ul class="sums">${distances}</ul>` : `<p class="muted">No distance logged in this streak yet.</p>`}</section>
       <section class="card">
         <h2>This week</h2>
         <div class="week">${weekOf(now).map((d, i) => `<div><span>${['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'][i]}</span>${weekMark(d, now, totals)}</div>`).join('')}</div>
         <p class="legend">Filled is a workout. The green wave is active recovery.</p>
       </section>
-      ${rows}
-      ${sorted.length > 3 && !showAll ? '<button type="button" class="link" data-all>Show all workouts</button>' : ''}
-    </main>
-    <div class="dock"><button type="button" class="cta" data-log>Log workout</button></div>
-    ${nav('home')}</div>`
+      <section class="card chart"></section>
+    </main>${nav('streak')}</div>`
   bindNav()
-  $('[data-log]').addEventListener('click', () => go({ view: 'log' }))
-  app.querySelector('[data-yesterday]')?.addEventListener('click', () => go({ view: 'log', date: addDays(now, -1) }))
-  app.querySelector('[data-all]')?.addEventListener('click', () => { showAll = true; renderHome() })
-  app.querySelectorAll<HTMLElement>('[data-edit]').forEach((b) => b.addEventListener('click', () => go({ view: 'log', key: b.dataset.edit })))
+  chartState.anchor = now
+  renderChart($('.chart'), workouts, now, chartState)
 }
 
 // ── Done: the card to share ──
 function showDone(key: string) {
-  const w = workouts.find((x) => x.key === key)
-  const card = w && cardFor(w, workouts, profile.units, today())
-  if (!w || !card) return show({ view: 'home' })
-  renderDone(app, { card, fileName: `streak-beat-${w.date}.jpg`, close: () => history.back(), post: store.post, problem })
+  const found = workouts.find((x) => x.key === key)
+  if (!found) return show({ view: 'home' })
+  let w = found
+  renderDone(app, {
+    card: cardFor(w, workouts, profile.units, today()),
+    fileName: `streak-beat-${w.date}.jpg`,
+    saved: w.photo ? async () => savedPhoto(await photoBlob(w), w) : null,
+    async savePhoto(photo, changed) {
+      const { photo: old, photoX: _x, photoY: _y, ...rest } = w
+      const next: Workout = photo
+        ? { ...rest, photo: changed ? await store.uploadPhoto(await toJpeg(photo.image)) : old, photoX: Math.round(photo.fx * 100), photoY: Math.round(photo.fy * 100) }
+        : rest
+      await store.saveWorkout(next)
+      w = next
+      workouts = workouts.map((x) => (x.key === key ? next : x))
+    },
+    close: () => history.back(),
+    post: store.post,
+    problem,
+  })
 }
 
 // ── Log and edit ──
@@ -333,7 +411,7 @@ function renderLog(v: { key?: string; date?: string }) {
             <label class="field">Distance (${units})<input name="distance" type="text" inputmode="decimal" maxlength="7" value="${distance}"></label>
             <div class="field">Pace<b class="pace"></b></div>
           </div>
-          <label class="field">Note<textarea name="note" maxlength="500" rows="2">${esc(editing?.note ?? '')}</textarea></label>
+          <div><label class="field">Message<textarea name="note" rows="2">${esc(editing?.note ?? '')}</textarea></label><p class="muted" data-left></p></div>
           <div class="private">
             <div class="line"><label for="hr">Average heart rate (bpm)</label><input id="hr" name="hr" type="text" inputmode="numeric" maxlength="3" placeholder="–" value="${heart ?? ''}"></div>
             <div><label class="line" for="effort"><span>Effort</span><span data-effort></span></label>
@@ -343,18 +421,18 @@ function renderLog(v: { key?: string; date?: string }) {
           </div>
         </div>
       </section>
-      ${editing && cardFor(editing, workouts, units, now) ? '<button type="button" class="second" data-share>Share this workout</button>' : ''}
       ${editing ? '<button type="button" class="danger" data-delete>Delete workout</button>' : ''}
     </main>
     <div class="dock">
       <p class="error" role="alert"></p>
       <button class="cta">${editing ? 'Save changes' : 'Save workout'}</button>
-      <p class="public">Activity, time, distance and notes are saved publicly to your Bluesky account.</p>
+      <p class="public">Activity, time, distance and message are saved publicly to your Bluesky account.</p>
     </div></form>`
 
   const input = (name: string) => app.querySelector<HTMLInputElement>(`[name=${name}]`)
   const share = input('share')!
   const range = $<HTMLInputElement>('#effort')
+  const message = $<HTMLTextAreaElement>('[name=note]')
   const error = (text: string) => { $('.error').textContent = text }
 
   /** Time entered, in seconds, or null when it isn't a real time. */
@@ -404,6 +482,7 @@ function renderLog(v: { key?: string; date?: string }) {
       $('[data-sauna]').hidden = activity !== 'sauna'
       $('[data-preview]').textContent = preview()
     }
+    countMessage(message.value, $('[data-left]'))
     $('.toggle').setAttribute('aria-expanded', String(detailsOpen))
     $('.toggle .blue').textContent = detailsOpen ? 'Hide' : 'Show'
     $('#details').hidden = !detailsOpen
@@ -456,6 +535,10 @@ function renderLog(v: { key?: string; date?: string }) {
       openDetails()
       return error('Check the heart rate. It should be between 30 and 250.')
     }
+    if (message.value.trim() !== editing?.note && !countMessage(message.value, $('[data-left]'))) {
+      openDetails()
+      return error('Your message is too long. It can be up to 140 characters.')
+    }
     // Checked against the clock at the moment of saving, in case midnight passed meanwhile.
     if (!locked && !canLog(date, today())) return error('That day can no longer be logged. Only today and yesterday can.')
     if (editing && !locked && !canLog(editing.date, today())) return error('The time to change this day has passed.')
@@ -473,15 +556,19 @@ function renderLog(v: { key?: string; date?: string }) {
           activity: locked ? editing!.activity : activity,
           durationSeconds: secs,
           distanceMeters: m,
-          note: $<HTMLTextAreaElement>('[name=note]').value.trim() || undefined,
+          note: message.value.trim() || undefined,
+          photo: editing?.photo,
+          photoX: editing?.photoX,
+          photoY: editing?.photoY,
         },
         { heartRate, effort },
         share.checked,
       )
       workouts = [...workouts.filter((w) => w.key !== key), saved]
       const after = streakStatus(workouts, today())
-      // A day under 30 minutes has no card, and a streak at risk needs yesterday logged first.
-      const showCard = !editing && !after.atRisk && !!cardFor(saved, workouts, units, today())
+      if (!editing) homeScroll = 0 // the new card is at the top
+      // Below 30 minutes there's more to log today, and a streak at risk needs yesterday logged first.
+      const showCard = !editing && !after.atRisk && streakOn(workouts, saved.date) > 0
       if (!showCard || !form.isConnected) toast('Saved.')
       if (form.isConnected && showCard) {
         const next: View = { view: 'done', key }
@@ -499,7 +586,6 @@ function renderLog(v: { key?: string; date?: string }) {
   })
   const form = $('form')
 
-  app.querySelector('[data-share]')?.addEventListener('click', () => go({ view: 'done', key }))
   app.querySelector('[data-delete]')?.addEventListener('click', async (e) => {
     const btn = e.currentTarget as HTMLButtonElement
     if (busy) return
@@ -542,7 +628,7 @@ function renderSettings() {
       </form>
       <section class="card">
         <h2>Privacy</h2>
-        <p>Your name, activities, times, distances and notes are public in your Bluesky account.</p>
+        <p>Your name, activities, times, distances, messages and saved photos are public in your Bluesky account.</p>
         <p>Heart rate and effort are kept only on this phone unless you share them. If you clear your browser or change phones, they’re gone, so download a copy now and then.</p>
       </section>
       <section class="card">
@@ -550,7 +636,7 @@ function renderSettings() {
         <button type="button" class="second" data-download>Download my data</button>
         <button type="button" class="danger" data-wipe>Delete my data</button>
         <div class="confirm" hidden>
-          <p><b>Delete everything?</b> This removes all your Streak Beat workouts and your streak from your Bluesky account, and heart rate and effort from this phone. It can’t be undone. Your Bluesky account and posts stay.</p>
+          <p><b>Delete everything?</b> This removes all your Streak Beat workouts, photos and your streak from your Bluesky account, and heart rate and effort from this phone. It can’t be undone. Your Bluesky account and posts stay.</p>
           <button type="button" class="danger solid" data-wipe-yes>Yes, delete it all</button>
           <button type="button" class="second" data-wipe-no>Keep my data</button>
         </div>
@@ -625,6 +711,9 @@ async function leave() {
   // Start clean, so nothing from this account stays in memory.
   signedIn = null
   workouts = []
+  photos.clear()
+  feedLimit = 10
+  homeScroll = 0
   profile = undefined as unknown as Profile
   history.replaceState(null, '', location.pathname)
   renderSignIn()

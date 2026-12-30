@@ -8,12 +8,16 @@ import {
 interface Options {
   card: Card
   fileName: string
+  /** The photo already saved with this workout, if any. */
+  saved: (() => Promise<Photo>) | null
+  /** Saves the photo, or removes it. `changed` is false when only its position moved. */
+  savePhoto: (photo: Photo | null, changed: boolean) => Promise<void>
   close: () => void
   post: (text: string, image: Blob, alt: string) => Promise<string>
   problem: (e: unknown, doing: string) => string
 }
 
-export function renderDone(app: HTMLElement, { card, fileName, close, post, problem }: Options) {
+export function renderDone(app: HTMLElement, { card, fileName, saved, savePhoto, close, post, problem }: Options) {
   const heading = title(card)
   app.innerHTML = `<div class="screen done">
     <header><h1>${esc(heading)}</h1><p>Your card is ready to share.</p></header>
@@ -25,8 +29,9 @@ export function renderDone(app: HTMLElement, { card, fileName, close, post, prob
         <label class="link filebtn"><span data-add>Add a photo</span><input type="file" accept="image/*"></label>
         <button type="button" class="link" data-remove hidden>Remove photo</button>
       </div>
-      <p class="muted center" data-tip hidden>Drag the photo to move it. Check it for anything that shows where you live or train.</p>
+      <p class="muted center">Photos you save or post are public in your Bluesky account.<span data-tip hidden> Drag the photo to move it, and check it for anything that shows where you live or train.</span></p>
       <p class="error center" role="alert"></p>
+      <button type="button" class="second" data-save hidden>Save photo</button>
       <form class="card" hidden>
         <label class="field">Your Bluesky post<textarea name="text" rows="4">${esc(caption(card))}</textarea></label>
         <p class="muted" data-count></p>
@@ -39,7 +44,7 @@ export function renderDone(app: HTMLElement, { card, fileName, close, post, prob
       <button type="button" class="cta" data-bluesky>Share to Bluesky</button>
       <button type="button" class="second tall" data-instagram>Share to Instagram</button>
       <button type="button" class="link plain" data-close>Not now</button>
-      <p class="public">Your photo is only used on this card. Heart rate and effort are not on it.</p>
+      <p class="public">Heart rate and effort are never on the card.</p>
     </div></div>`
 
   const $ = <T extends HTMLElement = HTMLElement>(s: string) => app.querySelector<T>(s)!
@@ -48,9 +53,12 @@ export function renderDone(app: HTMLElement, { card, fileName, close, post, prob
   const text = $<HTMLTextAreaElement>('textarea')
   const form = $<HTMLFormElement>('form')
   const error = (t: string) => { $('.error').textContent = t }
+  let posted = false
   let shape: Shape = 'post'
   let photo: Photo | null = null
   let busy = false
+  let dirty = false // the photo or its position isn't saved yet
+  let changed = false // it's a different photo, or removed
 
   // The picture is made ahead of time: phones only open the share menu straight after a tap.
   let picture: Promise<Blob> | null = null
@@ -62,6 +70,9 @@ export function renderDone(app: HTMLElement, { card, fileName, close, post, prob
     app.querySelectorAll<HTMLElement>('[data-shape]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.shape === shape)))
     $('[data-add]').textContent = photo ? 'Change photo' : 'Add a photo'
     $('[data-remove]').hidden = $('[data-tip]').hidden = !photo
+    $('[data-save]').hidden = !dirty
+    $('[data-save]').textContent = photo ? 'Save photo' : 'Save without the photo'
+    $('[data-close]').textContent = dirty ? 'Close without saving' : posted ? 'Done' : 'Not now'
     picture = null
     clearTimeout(timer)
     timer = window.setTimeout(() => { getPicture().catch(() => {}) }, 150)
@@ -86,12 +97,16 @@ export function renderDone(app: HTMLElement, { card, fileName, close, post, prob
     error('')
     try {
       photo = await loadPhoto(chosen)
+      dirty = changed = true
       if (canvas.isConnected) draw()
     } catch {
       error('That photo couldn’t be opened. Try another one, or a screenshot of it.')
     }
   })
-  $('[data-remove]').addEventListener('click', () => { if (!busy) { photo = null; draw() } })
+  $('[data-remove]').addEventListener('click', () => { if (busy) return
+    photo = null
+    dirty = changed = !!saved
+    draw() })
 
   // Drag to choose which part of the photo shows.
   let from: { x: number; y: number; fx: number; fy: number } | null = null
@@ -107,9 +122,31 @@ export function renderDone(app: HTMLElement, { card, fileName, close, post, prob
     const slide = (start: number, moved: number, spare: number) => (spare > 1 ? Math.min(1, Math.max(0, start - (moved * scale) / spare)) : start)
     photo.fx = slide(from.fx, e.clientX - from.x, box.w - W)
     photo.fy = slide(from.fy, e.clientY - from.y, box.h - HEIGHT[shape])
+    dirty = true
     draw()
   })
   for (const end of ['pointerup', 'pointercancel']) canvas.addEventListener(end, () => (from = null))
+
+  async function keep() {
+    if (!dirty) return
+    await savePhoto(photo, changed)
+    dirty = changed = false
+    saved = photo ? async () => photo! : null
+  }
+  $('[data-save]').addEventListener('click', async () => {
+    if (busy) return
+    const btn = $<HTMLButtonElement>('[data-save]')
+    busy = btn.disabled = true
+    error('')
+    btn.textContent = 'Saving…'
+    try {
+      await keep()
+    } catch (err) {
+      error(problem(err, 'save the photo'))
+    }
+    busy = btn.disabled = false
+    draw()
+  })
 
   // Bluesky: check the words, then post
   function compose(on: boolean) {
@@ -145,7 +182,10 @@ export function renderDone(app: HTMLElement, { card, fileName, close, post, prob
       $<HTMLAnchorElement>('[data-posted] a').href = postUrl(uri)
       $('[data-posted]').hidden = false
       $('[data-bluesky]').hidden = true
-      $('[data-close]').textContent = 'Done'
+      posted = true
+      // Now that it's public anyway, keep the photo with the workout too.
+      await keep().catch((err) => error(problem(err, 'save the photo with your workout')))
+      draw()
     } catch (err) {
       error(`${problem(err, 'post')} Look at Bluesky first, in case it went through.`)
     }
@@ -168,5 +208,11 @@ export function renderDone(app: HTMLElement, { card, fileName, close, post, prob
   $('[data-close]').addEventListener('click', close)
 
   draw()
+  if (saved) {
+    saved().then(
+      (p) => { if (canvas.isConnected && !dirty && !photo) { photo = p; draw() } },
+      () => { if (canvas.isConnected) error('Your saved photo couldn’t be loaded. Check your connection.') },
+    )
+  }
   loadFonts().then(() => { if (canvas.isConnected) draw() })
 }
