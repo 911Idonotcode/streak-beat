@@ -117,7 +117,7 @@ export function drawCard(canvas: HTMLCanvasElement, card: Card, photo: Photo | n
     ctx.fillStyle = g
     ctx.fillRect(0, 0, W, top + 130)
     g = ctx.createLinearGradient(0, 0, 0, H)
-    g.addColorStop(0.46, 'rgba(20,33,61,0)')
+    g.addColorStop(0.52, 'rgba(20,33,61,0)')
     g.addColorStop(0.7, 'rgba(20,33,61,.85)')
     g.addColorStop(1, 'rgba(20,33,61,.96)')
     ctx.fillStyle = g
@@ -161,7 +161,7 @@ export function drawCard(canvas: HTMLCanvasElement, card: Card, photo: Photo | n
     ctx.fill()
   }
 
-  // the big number: larger when there's no photo, as in the Done design
+  // the big number: larger when there's no photo
   ctx.fillStyle = '#FFF'
   if (photo) ctx.shadowColor = 'rgba(20,33,61,.9)'
   const text = String(card.streak || card.minutes)
@@ -174,6 +174,7 @@ export function drawCard(canvas: HTMLCanvasElement, card: Card, photo: Photo | n
   const room = W - PAD * 2 - sideWidth - 28
   const natural = ctx.measureText(text).width
   if (natural > room) size = Math.floor((size * room) / natural)
+  size = Math.round(size * 0.7) // the owner asked for a smaller number
   font(800, size)
   const base = photo ? barsTop - 46 : barsTop - (shape === 'story' ? 200 : 130)
   ctx.fillText(text, PAD - size * 0.03, base)
