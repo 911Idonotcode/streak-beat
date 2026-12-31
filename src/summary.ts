@@ -5,6 +5,7 @@ import { fromMeters, hours, plural, shortDate } from './format'
 import { FONT, HEIGHT, W, type Shape } from './share'
 import { allTime } from './stats'
 import { streakStatus } from './streak'
+import { contours } from './topo'
 
 /** Everything the card may show. Heart rate and effort are deliberately not here. */
 export interface Summary {
@@ -39,59 +40,7 @@ export const summaryAlt = (s: Summary) =>
   ['Streak Beat stats card over map contour lines:', headline(s), s.longest && `Longest streak ${s.longest}.`, `All time: ${s.workouts}, ${s.time}. ${list(s)}.`].filter(Boolean).join(' ')
 
 // ── drawing ──
-const LINES = { orange: '255,178,125', gray: '214,220,232' }
-export type LineColor = keyof typeof LINES
-
-/** Made-up hills, always the same ones: [across, down, width, height of the hill]. */
-const HILLS = [
-  [0.86, 0.17, 0.3, 1], [0.6, 0.33, 0.24, 0.55], [0.1, 0.24, 0.26, 0.5], [1.02, 0.56, 0.3, 0.7],
-  [0.3, 0.62, 0.32, 0.65], [0.72, 0.86, 0.3, 0.75], [0.04, 0.98, 0.28, 0.6], [0.4, 0.02, 0.22, -0.45],
-]
-function contours(ctx: CanvasRenderingContext2D, H: number, color: LineColor) {
-  const step = 12
-  const cols = Math.ceil(W / step)
-  const rows = Math.ceil(H / step)
-  const height = (x: number, y: number) => {
-    let z = 0.07 * Math.sin(x * 9 + y * 4) + 0.06 * Math.sin(y * 11 - x * 5) + 0.03 * Math.sin(x * 23 + y * 17)
-    for (const [hx, hy, r, h] of HILLS) z += h * Math.exp(-((x - hx) ** 2 + ((y - hy) * (H / W)) ** 2) / (2 * r * r * 0.55))
-    return z * 15
-  }
-  const grid = Array.from({ length: rows + 1 }, (_, j) => Array.from({ length: cols + 1 }, (_, i) => height((i * step) / W, (j * step) / H)))
-  const thin = new Path2D()
-  const thick = new Path2D() // every fifth line, as on a paper map
-  for (let j = 0; j < rows; j++) {
-    for (let i = 0; i < cols; i++) {
-      const c = [grid[j][i], grid[j][i + 1], grid[j + 1][i + 1], grid[j + 1][i]]
-      for (let level = Math.ceil(Math.min(...c)); level <= Math.max(...c); level++) {
-        // where this level crosses each side of the square
-        const p: [number, number][] = []
-        const cross = (a: number, b: number, x0: number, y0: number, x1: number, y1: number) => {
-          if (a < level === b < level) return
-          const t = (level - a) / (b - a)
-          p.push([(i + x0 + (x1 - x0) * t) * step, (j + y0 + (y1 - y0) * t) * step])
-        }
-        cross(c[0], c[1], 0, 0, 1, 0)
-        cross(c[1], c[2], 1, 0, 1, 1)
-        cross(c[2], c[3], 1, 1, 0, 1)
-        cross(c[3], c[0], 0, 1, 0, 0)
-        const path = level % 5 ? thin : thick
-        for (let k = 0; k + 1 < p.length; k += 2) {
-          path.moveTo(...p[k])
-          path.lineTo(...p[k + 1])
-        }
-      }
-    }
-  }
-  ctx.lineCap = 'round'
-  ctx.strokeStyle = `rgba(${LINES[color]},.34)`
-  ctx.lineWidth = 2
-  ctx.stroke(thin)
-  ctx.strokeStyle = `rgba(${LINES[color]},.6)`
-  ctx.lineWidth = 3.5
-  ctx.stroke(thick)
-}
-
-export function drawSummary(canvas: HTMLCanvasElement, s: Summary, shape: Shape, color: LineColor = 'orange') {
+export function drawSummary(canvas: HTMLCanvasElement, s: Summary, shape: Shape) {
   const H = HEIGHT[shape]
   const PAD = 72
   // In Stories, stay clear of Instagram's own bars at the top and bottom.
@@ -109,7 +58,7 @@ export function drawSummary(canvas: HTMLCanvasElement, s: Summary, shape: Shape,
 
   ctx.fillStyle = '#14213D'
   ctx.fillRect(0, 0, W, H)
-  contours(ctx, H, color)
+  contours(ctx, W, H)
 
   const cols = s.stats.length <= 4 ? 2 : 3
   const rows = Math.ceil(s.stats.length / cols)

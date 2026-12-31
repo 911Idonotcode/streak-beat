@@ -4,6 +4,7 @@ import { activityById } from './config'
 import type { Units, Workout } from './data'
 import { duration, fromMeters, pace, plural, shortDate } from './format'
 import { addDays, secondsByDate, streakOn, streakStatus } from './streak'
+import { contours } from './topo'
 
 export const W = 1080
 export type Shape = 'post' | 'story'
@@ -133,6 +134,15 @@ export function drawCard(canvas: HTMLCanvasElement, card: Card, photo: Photo | n
     ctx.fillStyle = g
     ctx.fillRect(0, barsEnd, W, H - barsEnd)
     shadow(14, 0.9)
+  } else {
+    contours(ctx, W, H)
+    // quieter lines behind the bars and small text
+    const g = ctx.createLinearGradient(0, barsTop - 130, 0, barsTop)
+    g.addColorStop(0, 'rgba(20,33,61,0)')
+    g.addColorStop(1, 'rgba(20,33,61,.8)')
+    ctx.fillStyle = g
+    ctx.fillRect(0, barsTop - 130, W, H)
+    shadow(18, 1)
   }
 
   ctx.fillStyle = '#FFF'
@@ -161,7 +171,7 @@ export function drawCard(canvas: HTMLCanvasElement, card: Card, photo: Photo | n
   })
 
   // the 30 bars, one per minute
-  if (photo) shadow(10, 0.7)
+  shadow(10, 0.7)
   for (let i = 0; i < 30; i++) {
     ctx.fillStyle = i < card.filled ? '#FFB27D' : 'rgba(255,255,255,.28)'
     ctx.beginPath()
@@ -185,9 +195,9 @@ export function drawCard(canvas: HTMLCanvasElement, card: Card, photo: Photo | n
   font(800, size)
   const base = photo ? barsTop - 32 : barsTop - (shape === 'story' ? 200 : 130)
   const sx = PAD + ctx.measureText(text).width + (photo ? 18 : 24)
-  // over a photo, layered shadows keep white text readable even on something white
-  for (const blur of photo ? [60, 30, 12] : [0]) {
-    if (photo) shadow(blur, 0.9)
+  // layered shadows keep white text readable, even over something white in a photo
+  for (const blur of photo ? [60, 30, 12] : [18, 18, 18]) {
+    shadow(blur, 0.9)
     font(800, size)
     ctx.fillText(text, PAD - size * 0.03, base)
     font(700, side)
