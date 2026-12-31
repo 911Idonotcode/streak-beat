@@ -1,8 +1,8 @@
-# Streak Beat PRD
+# STREAK IT PRD
 
 Dec 27, 2026 · Andres
 
-Streak Beat is a simple phone-friendly web app that helps anyone, from walkers to triathletes, start and keep a daily fitness streak. Thirty minutes counts, whatever the activity. The first version uses manual logging, Bluesky sign-in, teams and shareable streak cards.
+STREAK IT is a simple phone-friendly web app that helps anyone, from walkers to triathletes, start and keep a daily fitness streak. Thirty minutes counts, whatever the activity. The first version uses manual logging, Bluesky sign-in, teams and shareable streak cards.
 
 ## Problem, users and goals
 
@@ -144,5 +144,5 @@ Build the solo streak first, because teams and sharing depend on it.
 
 **Decide before building**
 
-- [ ] Is the name Streak Beat free to use? Check trademarks, app stores and web addresses before launch.
+- [ ] Is the name STREAK IT free to use? Check trademarks, app stores and web addresses before launch.
 - [ ] Are the success targets right?

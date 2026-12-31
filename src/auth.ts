@@ -59,7 +59,7 @@ export async function initSession(): Promise<Session | null> {
     return result ? toSession(result.session) : null
   }
   // The library forgets who was signed in after any failed request, even a dropped
-  // connection, so Streak Beat remembers it separately.
+  // connection, so STREAK IT remembers it separately.
   const did = localStorage.getItem(SIGNED_IN_KEY)
   if (!did) return null
   const client = await getClient()

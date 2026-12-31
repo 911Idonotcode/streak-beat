@@ -18,7 +18,7 @@ function oauthClientMetadata(): Plugin {
         source: JSON.stringify(
           {
             client_id: `${SITE_URL}client-metadata.json`,
-            client_name: 'Streak Beat',
+            client_name: 'STREAK IT',
             client_uri: SITE_URL,
             redirect_uris: [SITE_URL],
             scope: 'atproto transition:generic',
@@ -38,7 +38,7 @@ function oauthClientMetadata(): Plugin {
 
 /**
  * All the owner's GitHub Pages apps share one web address, and the sign-in library uses fixed
- * storage names, so two apps would overwrite each other's sign-in. This gives Streak Beat its
+ * storage names, so two apps would overwrite each other's sign-in. This gives STREAK IT its
  * own names. The build stops if a library update changes the text being replaced.
  */
 const STORAGE_NAMES: Record<string, [string, string]> = {

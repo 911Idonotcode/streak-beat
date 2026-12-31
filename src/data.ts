@@ -53,7 +53,7 @@ export interface Store {
   getPhoto(photo: unknown): Promise<Blob>
   /** Makes a public Bluesky post and returns its address. */
   post(text: string, image: Blob, alt: string): Promise<string>
-  /** Removes every Streak Beat record. Bluesky posts and other apps are left alone. */
+  /** Removes every STREAK IT record. Bluesky posts and other apps are left alone. */
   deleteAll(): Promise<void>
 }
 

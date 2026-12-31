@@ -56,10 +56,10 @@ export const title = (c: Card) => !c.streak ? `${plural(c.minutes, 'minute')} lo
 export function caption(c: Card): string {
   const did = `${c.phrase} ${c.when}.`
   const parts = c.streak ? [title(c), c.message || did] : [did, c.message]
-  return [...parts, '#StreakBeat'].filter(Boolean).join(' ')
+  return [...parts, '#StreakIt'].filter(Boolean).join(' ')
 }
 export const altText = (c: Card, photo: boolean) =>
-  `Streak Beat card${photo ? ' over a photo' : ''}: ${c.streak ? `${c.streak} day streak` : `${plural(c.minutes, 'minute')} logged`}, ${c.date}. ${c.stats.map((s) => s.join(' ')).join(', ')}.`
+  `STREAK IT card${photo ? ' over a photo' : ''}: ${c.streak ? `${c.streak} day streak` : `${plural(c.minutes, 'minute')} logged`}, ${c.date}. ${c.stats.map((s) => s.join(' ')).join(', ')}.`
 
 // ── drawing ──
 export interface Photo {
@@ -88,8 +88,16 @@ export async function loadPhoto(file: Blob, longest = 2000): Promise<Photo> {
 }
 
 export const FONT = '"Archivo Variable", Archivo, system-ui, sans-serif'
+/** The app's name is always in capitals and italics. */
+const NAME_FONT = `italic 800 40px ${FONT}`
+export function drawName(ctx: CanvasRenderingContext2D, x: number, y: number) {
+  ctx.font = NAME_FONT
+  const second = x + ctx.measureText('STREAK ').width + 6 // a slightly wider gap, so it reads as two words
+  ctx.fillText('STREAK', x, y)
+  ctx.fillText('IT', second, y)
+}
 export const loadFonts = () =>
-  Promise.all([500, 700, 800].map((w) => document.fonts.load(`${w} 40px ${FONT}`, 'day 13'))).catch(() => [])
+  Promise.all([...[500, 700, 800].map((w) => `${w} 40px ${FONT}`), NAME_FONT].map((f) => document.fonts.load(f, 'STREAK day 13'))).catch(() => [])
 
 export function drawCard(canvas: HTMLCanvasElement, card: Card, photo: Photo | null, shape: Shape, scale = 1) {
   const H = HEIGHT[shape]
@@ -146,8 +154,7 @@ export function drawCard(canvas: HTMLCanvasElement, card: Card, photo: Photo | n
   }
 
   ctx.fillStyle = '#FFF'
-  font(800, 40)
-  ctx.fillText('Streak Beat', PAD, top + 36)
+  drawName(ctx, PAD, top + 36)
   font(500, 40)
   ctx.textAlign = 'right'
   ctx.fillText(card.date, W - PAD, top + 36)

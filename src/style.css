@@ -17,7 +17,7 @@ fieldset { border: 0; padding: 0; min-width: 0; }
 
 .screen { max-width: 480px; min-height: 100vh; min-height: 100dvh; margin: 0 auto; display: flex; flex-direction: column; padding-top: env(safe-area-inset-top); }
 .bar { padding: 16px 20px 8px; display: flex; justify-content: space-between; align-items: center; }
-.brand { font-size: 18px; font-weight: 800; }
+.brand { font-size: 18px; font-weight: 800; font-style: italic; word-spacing: .14em; }
 .date { font-size: 14px; color: var(--muted); }
 .title { font-size: 24px; line-height: 30px; font-weight: 800; }
 main { flex-grow: 1; padding: 8px 16px 16px; display: flex; flex-direction: column; gap: 12px; }

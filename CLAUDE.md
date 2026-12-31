@@ -1,8 +1,10 @@
-# Streak Beat: build brief
+# STREAK IT: build brief
 
-Streak Beat is a phone-friendly web app for keeping a daily fitness streak. `PRD.md` says what to build and why. This file covers how. `screens/` shows the design.
+STREAK IT is a phone-friendly web app for keeping a daily fitness streak. `PRD.md` says what to build and why. This file covers how. `screens/` shows the design.
 
 If these disagree, follow: the owner's latest message, then `PRD.md`, then this file, then the screens.
+
+**Name:** STREAK IT, always in capitals, and in italics wherever the app shows it as its logo. It was called Streak Beat until December 30, 2026. The repo, web address, record names and `streakbeat` storage keys keep the old name on purpose: changing them would lose people's workouts and sign them out.
 
 ## Working with the owner
 
@@ -83,7 +85,7 @@ Do not carry over:
 
 - The movie quotes, holiday theme, training plans or `runadvent` names.
 - The privacy text in shipit. It says photos stay on the device, but saving a picture uploads it to the user's public account.
-- shipit's `client_name`, default site address or storage keys. Streak Beat needs its own.
+- shipit's `client_name`, default site address or storage keys. STREAK IT needs its own.
 
 ## Data
 
@@ -102,7 +104,7 @@ Record names, all under `io.github.911idonotcode.streakbeat`:
 - Work out streaks from the workouts. Do not store the number as the source of truth.
 - Store heart rate and effort on the device, linked to the workout's record. If shared, add them to the public record. If sharing is turned off later, remove them, and tell the user that others may already have seen or copied them.
 - Use storage keys that start with `streakbeat:` and include the user's account ID (DID). All the owner's GitHub Pages apps share one web address, so they can read each other's browser storage.
-- shipit's sign-in library uses one fixed storage name for every app on that address. `vite.config.ts` renames it for Streak Beat, so signing in here does not disturb the owner's other apps. Keep that when updating the library.
+- shipit's sign-in library uses one fixed storage name for every app on that address. `vite.config.ts` renames it for STREAK IT, so signing in here does not disturb the owner's other apps. Keep that when updating the library.
 
 ## Streak logic
 

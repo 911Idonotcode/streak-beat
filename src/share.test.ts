@@ -19,7 +19,7 @@ describe('streak number on the card', () => {
     const c = cardFor(short, [short], 'mi', today)
     expect(c).toMatchObject({ streak: 0, minutes: 20, filled: 20 })
     expect(title(c)).toBe('20 minutes logged.')
-    expect(caption(c)).toBe('20 minute walk on Dec 1. #StreakBeat')
+    expect(caption(c)).toBe('20 minute walk on Dec 1. #StreakIt')
     expect(altText(c, false)).not.toContain('0 day')
   })
 })
@@ -33,10 +33,10 @@ describe('card and caption', () => {
     expect(cardFor({ ...last, activity: 'sauna', distanceMeters: undefined }, thirteen, 'mi', today).stats).toEqual([['Sauna', '45 min']])
   })
   it('fills in the caption', () => {
-    expect(caption(card)).toBe('Day 13. Streak alive. 45 minute run today. #StreakBeat')
+    expect(caption(card)).toBe('Day 13. Streak alive. 45 minute run today. #StreakIt')
   })
   it('uses the message in the caption when there is one', () => {
-    expect(caption(cardFor({ ...last, note: 'Windy but worth it.' }, thirteen, 'mi', today))).toBe('Day 13. Streak alive. Windy but worth it. #StreakBeat')
+    expect(caption(cardFor({ ...last, note: 'Windy but worth it.' }, thirteen, 'mi', today))).toBe('Day 13. Streak alive. Windy but worth it. #StreakIt')
   })
   it('says yesterday, and names older days', () => {
     expect(caption(cardFor({ ...last, date: '2026-12-27' }, thirteen, 'mi', today))).toContain('45 minute run yesterday.')

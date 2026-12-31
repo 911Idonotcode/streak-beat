@@ -1,4 +1,4 @@
-# Streak Beat
+# STREAK IT
 
 A phone-friendly web app for keeping a daily fitness streak. Thirty minutes counts, whatever the activity.
 

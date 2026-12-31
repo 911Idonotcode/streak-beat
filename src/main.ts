@@ -1,4 +1,5 @@
 import '@fontsource-variable/archivo/wght.css'
+import '@fontsource-variable/archivo/wght-italic.css' // the app's name
 import './style.css'
 import { initSession, isSignInExpired, signIn, signOut, type Session as SignIn } from './auth'
 import { ACTIVITIES, activityById } from './config'
@@ -112,7 +113,7 @@ function bindNav() {
 // ── before signing in ──
 function renderSignIn(message = '') {
   app.innerHTML = `<div class="screen">
-    <header class="bar"><span class="brand">Streak Beat</span></header>
+    <header class="bar"><span class="brand">STREAK IT</span></header>
     <main>
       <section class="hero">
         <h1><span class="big">30</span><span class="side">minutes<br>a day</span></h1>
@@ -146,14 +147,14 @@ function renderSignIn(message = '') {
 }
 
 function renderMessage(title: string, body: string, retry?: () => void) {
-  app.innerHTML = `<div class="screen"><header class="bar"><span class="brand">Streak Beat</span></header><main>
+  app.innerHTML = `<div class="screen"><header class="bar"><span class="brand">STREAK IT</span></header><main>
     <section class="card"><h1 class="h2">${esc(title)}</h1><p>${esc(body)}</p>${retry ? '<button class="cta">Try again</button>' : ''}</section></main></div>`
   if (retry) $('.cta').addEventListener('click', retry)
 }
 
 /** First use: name, units, and a plain notice that workouts are public. */
 function renderWelcome(suggested: string) {
-  app.innerHTML = `<div class="screen"><header class="bar"><span class="brand">Streak Beat</span></header><main>
+  app.innerHTML = `<div class="screen"><header class="bar"><span class="brand">STREAK IT</span></header><main>
     <form class="stack">
       <section class="card">
         <h1 class="title">Welcome</h1>
@@ -229,7 +230,7 @@ function renderHome() {
     : ''
 
   app.innerHTML = `<div class="screen has-nav">
-    <header class="bar"><h1 class="brand">Streak Beat</h1><span class="date">${longDate(now)}</span></header>
+    <header class="bar"><h1 class="brand">STREAK IT</h1><span class="date">${longDate(now)}</span></header>
     <main>
       ${risk}
       <div class="feed"></div>
@@ -327,7 +328,7 @@ function showSummary() {
     caption: summaryCaption(s),
     alt: () => summaryAlt(s),
     drawing: (canvas, _photo, shape) => drawSummary(canvas, s, shape),
-    fileName: `streak-beat-stats-${today()}.jpg`,
+    fileName: `streak-it-stats-${today()}.jpg`,
     saved: null,
     close: () => history.back(),
     post: store.post,
@@ -346,7 +347,7 @@ function showDone(key: string) {
     caption: caption(card),
     alt: (photo) => altText(card, photo),
     drawing: (canvas, photo, shape) => drawCard(canvas, card, photo, shape),
-    fileName: `streak-beat-${w.date}.jpg`,
+    fileName: `streak-it-${w.date}.jpg`,
     saved: w.photo ? async () => savedPhoto(await photoBlob(w), w) : null,
     async savePhoto(photo, changed) {
       const { photo: old, photoX: _x, photoY: _y, ...rest } = w
@@ -641,7 +642,7 @@ function renderSettings() {
         <button type="button" class="second" data-download>Download my data</button>
         <button type="button" class="danger" data-wipe>Delete my data</button>
         <div class="confirm" hidden>
-          <p><b>Delete everything?</b> This removes all your Streak Beat workouts, photos and your streak from your Bluesky account, and heart rate and effort from this phone. It can’t be undone. Your Bluesky account and posts stay.</p>
+          <p><b>Delete everything?</b> This removes all your STREAK IT workouts, photos and your streak from your Bluesky account, and heart rate and effort from this phone. It can’t be undone. Your Bluesky account and posts stay.</p>
           <button type="button" class="danger solid" data-wipe-yes>Yes, delete it all</button>
           <button type="button" class="second" data-wipe-no>Keep my data</button>
         </div>
@@ -674,7 +675,7 @@ function renderSettings() {
   $('[data-download]').addEventListener('click', () => {
     const device = loadPrivate(store.did)
     const data = {
-      app: 'Streak Beat',
+      app: 'STREAK IT',
       downloadedAt: new Date().toISOString(),
       profile,
       workouts: [...workouts].sort(newestFirst).map((w) => ({
@@ -685,7 +686,7 @@ function renderSettings() {
     }
     const link = document.createElement('a')
     link.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }))
-    link.download = `streak-beat-${today()}.json`
+    link.download = `streak-it-${today()}.json`
     link.click()
     setTimeout(() => URL.revokeObjectURL(link.href), 60_000)
   })
@@ -701,7 +702,7 @@ function renderSettings() {
       await store.deleteAll()
       clearPrivate(store.did)
       await leave()
-      toast('Your Streak Beat data is deleted.')
+      toast('Your STREAK IT data is deleted.')
     } catch (err) {
       btn.disabled = false
       btn.textContent = 'Yes, delete it all'
