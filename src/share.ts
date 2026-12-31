@@ -96,8 +96,10 @@ export function drawCard(canvas: HTMLCanvasElement, card: Card, photo: Photo | n
   // In Stories, stay clear of Instagram's own bars at the top and bottom.
   const top = shape === 'story' ? 250 : 64
   const bottom = H - (shape === 'story' ? 300 : 64)
-  const barsTop = bottom - 206
-  const barsEnd = barsTop + 66
+  // over a photo, the bars and number are smaller so they cover less of it
+  const barHeight = photo ? 44 : 66
+  const barsEnd = bottom - 140
+  const barsTop = barsEnd - barHeight
   const [cw, ch] = [Math.round(W * scale), Math.round(H * scale)]
   if (canvas.width !== cw) canvas.width = cw
   if (canvas.height !== ch) canvas.height = ch
@@ -163,7 +165,7 @@ export function drawCard(canvas: HTMLCanvasElement, card: Card, photo: Photo | n
   for (let i = 0; i < 30; i++) {
     ctx.fillStyle = i < card.filled ? '#FFB27D' : 'rgba(255,255,255,.28)'
     ctx.beginPath()
-    ctx.roundRect(PAD + (i * (W - PAD * 2 - 16)) / 29, barsTop, 16, 66, 8)
+    ctx.roundRect(PAD + (i * (W - PAD * 2 - 16)) / 29, barsTop, 16, barHeight, 8)
     ctx.fill()
   }
 
@@ -171,18 +173,18 @@ export function drawCard(canvas: HTMLCanvasElement, card: Card, photo: Photo | n
   ctx.fillStyle = '#FFF'
   const text = String(card.streak || card.minutes)
   const beside = card.streak ? ['day', 'streak'] : [card.minutes === 1 ? 'minute' : 'minutes', 'logged']
-  const side = photo ? 54 : 66
+  const side = photo ? 40 : 66
   font(700, side)
   const sideWidth = Math.max(...beside.map((t) => ctx.measureText(t).width))
-  let size = photo ? 300 : 560
+  let size = photo ? 200 : 560
   font(800, size)
   const room = W - PAD * 2 - sideWidth - 28
   const natural = ctx.measureText(text).width
   if (natural > room) size = Math.floor((size * room) / natural)
   size = Math.round(size * 0.7) // the owner asked for a smaller number
   font(800, size)
-  const base = photo ? barsTop - 46 : barsTop - (shape === 'story' ? 200 : 130)
-  const sx = PAD + ctx.measureText(text).width + 24
+  const base = photo ? barsTop - 32 : barsTop - (shape === 'story' ? 200 : 130)
+  const sx = PAD + ctx.measureText(text).width + (photo ? 18 : 24)
   // over a photo, layered shadows keep white text readable even on something white
   for (const blur of photo ? [60, 30, 12] : [0]) {
     if (photo) shadow(blur, 0.9)

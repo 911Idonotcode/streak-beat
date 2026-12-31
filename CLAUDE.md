@@ -53,7 +53,7 @@ These replace the Home design in `screens/1-home.png`.
 
 - **Tabs:** Home, Streak, Settings.
 - **Home** is a feed of every workout, newest first, on the 4:5 card, whether or not there is a streak. Only the at-risk warning can sit above it; there is no progress count for today. "Log workout" stays fixed at the bottom.
-- **Card number:** 30% smaller than in the Done design, so more of the photo shows.
+- **Card number:** 30% smaller than in the Done design, so more of the photo shows. Over a photo, the number, the words beside it and the bars are smaller again, by about a third.
 - **Days under 30 minutes:** the card shows the workout's minutes as the big number.
 - **Days with no workout:** a line such as "2 rest days". Today and yesterday are never called rest days, because they can still be logged.
 - **Message:** up to 140 characters under the card, public, written on the Log screen or in the feed. It replaces the note and is still stored as `note`.
