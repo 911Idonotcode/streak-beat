@@ -2,7 +2,7 @@
 import { activityById } from './config'
 import type { Units, Workout } from './data'
 import { fromMeters, hours, plural, shortDate } from './format'
-import { FONT, HEIGHT, W, drawName, type Shape } from './share'
+import { FONT, HEIGHT, W, drawHeader, type Shape } from './share'
 import { allTime } from './stats'
 import { streakStatus } from './streak'
 import { contours } from './topo'
@@ -43,8 +43,7 @@ export const summaryAlt = (s: Summary) =>
 export function drawSummary(canvas: HTMLCanvasElement, s: Summary, shape: Shape) {
   const H = HEIGHT[shape]
   const PAD = 72
-  // In Stories, stay clear of Instagram's own bars at the top and bottom.
-  const top = shape === 'story' ? 250 : 64
+  // In Stories, stay clear of Instagram's own bar at the bottom.
   const bottom = H - (shape === 'story' ? 300 : 64)
   canvas.width = W
   canvas.height = H
@@ -78,11 +77,7 @@ export function drawSummary(canvas: HTMLCanvasElement, s: Summary, shape: Shape)
   ctx.shadowBlur = 18
   // drawn a few times so the shadow clears the lines away from the letters
   const write = (text: string, x: number, y: number) => { for (let i = 0; i < 4; i++) ctx.fillText(text, x, y) }
-  for (let i = 0; i < 4; i++) drawName(ctx, PAD, top + 36)
-  font(500, 40)
-  ctx.textAlign = 'right'
-  write(s.date, W - PAD, top + 36)
-  ctx.textAlign = 'left'
+  for (let i = 0; i < 4; i++) drawHeader(ctx, s.date, shape, PAD)
 
   if (s.days) {
     const base = allTimeAt - (s.longest ? 220 : 150)

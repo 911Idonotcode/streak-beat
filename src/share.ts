@@ -82,12 +82,24 @@ export async function loadPhoto(file: Blob, longest = 2000): Promise<Photo> {
 
 export const FONT = '"Archivo Variable", Archivo, system-ui, sans-serif'
 /** The app's name is always in capitals and italics. */
-const NAME_FONT = `italic 800 40px ${FONT}`
-export function drawName(ctx: CanvasRenderingContext2D, x: number, y: number) {
+const NAME_FONT = `italic 800 48px ${FONT}`
+function drawName(ctx: CanvasRenderingContext2D, x: number, y: number) {
   ctx.font = NAME_FONT
-  const second = x + ctx.measureText('STREAK ').width + 6 // a slightly wider gap, so it reads as two words
+  const second = x + ctx.measureText('STREAK ').width + 7 // a slightly wider gap, so it reads as two words
   ctx.fillText('STREAK', x, y)
   ctx.fillText('IT', second, y)
+}
+
+/** Where the name and date sit. A Story leaves room above for Instagram's profile row, which covers the top of the picture. */
+const HEADER: Record<Shape, number> = { post: 76, story: 240 }
+
+/** The name on the left and the date on the right, at the top of every card. */
+export function drawHeader(ctx: CanvasRenderingContext2D, date: string, shape: Shape, pad: number) {
+  drawName(ctx, pad, HEADER[shape])
+  ctx.font = `500 40px ${FONT}`
+  ctx.textAlign = 'right'
+  ctx.fillText(date, W - pad, HEADER[shape])
+  ctx.textAlign = 'left'
 }
 export const loadFonts = () =>
   Promise.all([...[500, 700, 800].map((w) => `${w} 40px ${FONT}`), NAME_FONT].map((f) => document.fonts.load(f, 'STREAK day 13'))).catch(() => [])
@@ -95,8 +107,7 @@ export const loadFonts = () =>
 export function drawCard(canvas: HTMLCanvasElement, card: Card, photo: Photo | null, shape: Shape, scale = 1) {
   const H = HEIGHT[shape]
   const PAD = 72
-  // In Stories, stay clear of Instagram's own bars at the top and bottom.
-  const top = shape === 'story' ? 250 : 64
+  // In Stories, stay clear of Instagram's own bar at the bottom.
   const bottom = H - (shape === 'story' ? 300 : 64)
   // over a photo, the bars and number are smaller so they cover less of it
   const barHeight = photo ? 44 : 66
@@ -122,11 +133,12 @@ export function drawCard(canvas: HTMLCanvasElement, card: Card, photo: Photo | n
   if (photo) {
     const b = photoBox(photo.image.width, photo.image.height, W, H, photo.fx, photo.fy)
     ctx.drawImage(photo.image, b.x, b.y, b.w, b.h)
-    let g = ctx.createLinearGradient(0, 0, 0, top + 130)
+    const fade = HEADER[shape] + 110
+    let g = ctx.createLinearGradient(0, 0, 0, fade)
     g.addColorStop(0, `rgba(20,33,61,${shape === 'story' ? 0.7 : 0.8})`)
     g.addColorStop(1, 'rgba(20,33,61,0)')
     ctx.fillStyle = g
-    ctx.fillRect(0, 0, W, top + 130)
+    ctx.fillRect(0, 0, W, fade)
     // the photo stays clear down to the bars, and the blue starts below them
     g = ctx.createLinearGradient(0, barsEnd, 0, H)
     g.addColorStop(0, 'rgba(20,33,61,0)')
@@ -148,11 +160,7 @@ export function drawCard(canvas: HTMLCanvasElement, card: Card, photo: Photo | n
   }
 
   ctx.fillStyle = '#FFF'
-  drawName(ctx, PAD, top + 36)
-  font(500, 40)
-  ctx.textAlign = 'right'
-  ctx.fillText(card.date, W - PAD, top + 36)
-  ctx.textAlign = 'left'
+  drawHeader(ctx, card.date, shape, PAD)
 
   // stats, spread from edge to edge
   const measure = (k: number) => card.stats.map(([label, value]) => {
