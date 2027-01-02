@@ -27,7 +27,7 @@ export function renderDone(app: HTMLElement, { heading, caption, alt, drawing, f
     <header><h1>${esc(heading)}</h1><p>Your card is ready to share.</p></header>
     <main>
       <div class="switch" role="group" aria-label="Card shape">
-        <button type="button" data-shape="post">Post</button><button type="button" data-shape="story">Story</button></div>
+        <button type="button" data-shape="story">Story</button><button type="button" data-shape="post">Post</button></div>
       <div class="cardbox"><canvas role="img"></canvas></div>
       <div class="photo"${savePhoto ? '' : ' hidden'}>
         <label class="link filebtn"><span data-add>Add a photo</span><input type="file" accept="image/*"></label>
@@ -47,8 +47,7 @@ export function renderDone(app: HTMLElement, { heading, caption, alt, drawing, f
     </main>
     <div class="actions">
       <button type="button" class="cta" data-bluesky>Share to Bluesky</button>
-      <div class="two"><button type="button" class="second tall" data-instagram="story">Instagram Story</button>
-        <button type="button" class="second tall" data-instagram="post">Instagram post</button></div>
+      <button type="button" class="second tall" data-instagram>Share to Instagram</button>
       <button type="button" class="link plain" data-close>Not now</button>
       <p class="public">${heart ? 'Effort is never on the card.' : 'Heart rate and effort are not on this card.'}</p>
     </div></div>`
@@ -60,15 +59,16 @@ export function renderDone(app: HTMLElement, { heading, caption, alt, drawing, f
   const form = $<HTMLFormElement>('form')
   const error = (t: string) => { $('.error').textContent = t }
   let posted = false
-  let shape: Shape = 'post'
+  // Instagram gets the shape on screen. It starts on Story, because a post sent to a Story leaves blank space around it.
+  let shape: Shape = 'story'
+  let before: Shape = shape // goes back to this after a Bluesky post, which always uses the post shape
   let photo: Photo | null = null
   let busy = false
   let dirty = false // the photo or its position isn't saved yet
   let changed = false // it's a different photo, or removed
 
-  // Both pictures are made ahead of time: phones only open the share menu straight after a tap.
-  const spare = document.createElement('canvas')
-  let pictures: Partial<Record<Shape, Promise<Blob>>> = {}
+  // The picture is made ahead of time: phones only open the share menu straight after a tap.
+  let picture: Promise<Blob> | null = null
   let timer: number | undefined
   function draw() {
     drawing(canvas, photo, shape)
@@ -80,27 +80,20 @@ export function renderDone(app: HTMLElement, { heading, caption, alt, drawing, f
     $('[data-save]').hidden = !dirty
     $('[data-save]').textContent = photo ? 'Save photo' : 'Save without the photo'
     $('[data-close]').textContent = dirty ? 'Close without saving' : posted ? 'Done' : 'Not now'
-    pictures = {}
+    picture = null
     clearTimeout(timer)
-    timer = window.setTimeout(async () => {
-      const made = pictures
-      for (const s of ['story', 'post'] as const) if (made === pictures) await getPicture(s).catch(() => {})
-    }, 150)
+    timer = window.setTimeout(() => { getPicture().catch(() => {}) }, 150)
   }
-  function getPicture(s: Shape) {
-    return (pictures[s] ??= (async () => {
-      // each picture is drawn on a canvas of its own size, separate from the preview
-      const own = s === shape ? canvas : spare
-      if (own === spare) drawing(spare, photo, s)
-      return toJpeg(own)
-    })())
+  function getPicture() {
+    clearTimeout(timer)
+    return (picture ??= toJpeg(canvas))
   }
 
   app.querySelectorAll<HTMLElement>('[data-shape]').forEach((b) =>
     b.addEventListener('click', () => {
       if (busy) return
+      compose(false) // Bluesky posts always use the post shape
       shape = b.dataset.shape as Shape
-      if (shape === 'story') compose(false) // Bluesky posts use the post shape
       draw()
     }),
   )
@@ -184,13 +177,17 @@ export function renderDone(app: HTMLElement, { heading, caption, alt, drawing, f
   }
   text.addEventListener('input', count)
   $('[data-bluesky]').addEventListener('click', () => {
+    before = shape
     shape = 'post'
     draw()
     compose(true)
     count()
     form.scrollIntoView({ block: 'end' })
   })
-  $('[data-cancel]').addEventListener('click', () => { if (!busy) compose(false) })
+  $('[data-cancel]').addEventListener('click', () => { if (busy) return
+    compose(false)
+    shape = before
+    draw() })
   form.addEventListener('submit', async (e) => {
     e.preventDefault()
     if (busy || postLength(text.value) > MAX_POST) return
@@ -201,12 +198,13 @@ export function renderDone(app: HTMLElement, { heading, caption, alt, drawing, f
     if (beat) beat.disabled = true
     btn.textContent = 'Posting…'
     try {
-      const uri = await post(text.value.trim(), await getPicture('post'), alt(!!photo))
+      const uri = await post(text.value.trim(), await getPicture(), alt(!!photo))
       compose(false)
       $<HTMLAnchorElement>('[data-posted] a').href = postUrl(uri)
       $('[data-posted]').hidden = false
       $('[data-bluesky]').hidden = true
       posted = true
+      shape = before
       // Now that it's public anyway, keep the photo with the workout too.
       await keep().catch((err) => error(problem(err, 'save the photo with your workout')))
       draw()
@@ -220,16 +218,16 @@ export function renderDone(app: HTMLElement, { heading, caption, alt, drawing, f
     count()
   })
 
-  app.querySelectorAll<HTMLElement>('[data-instagram]').forEach((b) => b.addEventListener('click', async () => {
+  $('[data-instagram]').addEventListener('click', async () => {
     if (busy) return
     error('')
     try {
-      const how = await shareImage(await getPicture(b.dataset.instagram as Shape), fileName)
+      const how = await shareImage(await getPicture(), fileName)
       if (how === 'downloaded') error('This browser has no share menu, so the card was downloaded. You can add it to Instagram from there.')
     } catch {
       error('Couldn’t make the picture. Please try again.')
     }
-  }))
+  })
   $('[data-close]').addEventListener('click', close)
 
   if (beat) showHeart()
