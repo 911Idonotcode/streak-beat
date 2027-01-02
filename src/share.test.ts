@@ -18,7 +18,7 @@ describe('streak number on the card', () => {
     const short: Workout = { ...last, activity: 'strength', distanceMeters: undefined, durationSeconds: 1571 }
     const c = cardFor(short, [...thirteen.slice(0, 12), short], 'mi', today)
     expect(c).toMatchObject({ streak: 13, stats: [['Strength', '26:11 min']] })
-    expect(caption(c)).toBe('Day 13. Streak alive. 26 minute strength workout today. #StreakIt')
+    expect(caption(c)).toBe('Day 13. Streak alive. 26 minute strength workout today. #StreakIt #echaleganas')
   })
 })
 
@@ -34,10 +34,13 @@ describe('card and caption', () => {
     expect(altText(card, false)).toContain('13 day streak, Dec 28.')
   })
   it('fills in the caption', () => {
-    expect(caption(card)).toBe('Day 13. Streak alive. 45 minute run today. #StreakIt')
+    expect(caption(card)).toBe('Day 13. Streak alive. 45 minute run today. #StreakIt #echaleganas')
   })
   it('uses the message in the caption when there is one', () => {
-    expect(caption(cardFor({ ...last, note: 'Windy but worth it.' }, thirteen, 'mi', today))).toBe('Day 13. Streak alive. Windy but worth it. #StreakIt')
+    expect(caption(cardFor({ ...last, note: 'Windy but worth it.' }, thirteen, 'mi', today))).toBe('Day 13. Streak alive. Windy but worth it. #StreakIt #echaleganas')
+  })
+  it('does not repeat a hashtag that is already in the message', () => {
+    expect(caption(cardFor({ ...last, note: 'Uphill! #EchaleGanas' }, thirteen, 'mi', today))).toBe('Day 13. Streak alive. Uphill! #EchaleGanas #StreakIt')
   })
   it('says yesterday, and names older days', () => {
     expect(caption(cardFor({ ...last, date: '2026-12-27' }, thirteen, 'mi', today))).toContain('45 minute run yesterday.')

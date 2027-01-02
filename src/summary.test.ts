@@ -33,11 +33,11 @@ describe('streak stats card', () => {
   it('works with only short workouts', () => {
     const s = summaryFor([w('2026-12-01', 10)], 'mi', today)
     expect(s).toMatchObject({ days: 1, workouts: '1 workout' })
-    expect(summaryCaption(s)).toBe('My longest streak: 1 day. All time: Run 10 min. #StreakIt')
+    expect(summaryCaption(s)).toBe('My longest streak: 1 day. All time: Run 10 min. #StreakIt #echaleganas')
   })
   it('writes a caption that fits, and never mentions heart rate or effort', () => {
     const s = summaryFor(list, 'mi', today)
-    expect(summaryCaption(s)).toBe('2 day streak. All time: Ride 12.43 mi, Run 9 mi, Strength 1 h 30 min, Sauna 45 min. #StreakIt')
+    expect(summaryCaption(s)).toBe('2 day streak. All time: Ride 12.43 mi, Run 9 mi, Strength 1 h 30 min, Sauna 45 min. #StreakIt #echaleganas')
     expect(JSON.stringify(s) + summaryAlt(s)).not.toMatch(/151|heart|effort/i)
     const all = ['run', 'walk', 'ride', 'swim', 'strength', 'other', 'easy-walk', 'stretching', 'sauna'].map((a) => w(today, 60_001, a, 9_999_999))
     expect(postLength(summaryCaption(summaryFor(all, 'mi', today)))).toBeLessThanOrEqual(MAX_POST)

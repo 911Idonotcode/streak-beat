@@ -2,7 +2,7 @@
 import { activityById } from './config'
 import type { Units, Workout } from './data'
 import { fromMeters, hours, plural } from './format'
-import { FONT, HEIGHT, W, drawHeader, type Shape } from './share'
+import { FONT, HEIGHT, W, drawHeader, withTags, type Shape } from './share'
 import { allTime } from './stats'
 import { streakStatus } from './streak'
 import { contours } from './topo'
@@ -35,7 +35,7 @@ export function summaryFor(list: Workout[], units: Units, today: string): Summar
 
 const headline = (s: Summary) => (!s.days ? '' : s.longest ? `${s.days} day streak.` : `My longest streak: ${plural(s.days, 'day')}.`)
 const list = (s: Summary) => s.stats.map((x) => x.join(' ')).join(', ')
-export const summaryCaption = (s: Summary) => [headline(s), `All time: ${list(s)}.`, '#StreakIt'].filter(Boolean).join(' ')
+export const summaryCaption = (s: Summary) => withTags([headline(s), `All time: ${list(s)}.`].filter(Boolean).join(' '))
 export const summaryAlt = (s: Summary) =>
   ['STREAK IT stats card over map contour lines:', headline(s), s.longest && `Longest streak ${s.longest}.`, `All time: ${s.workouts}, ${s.time}. ${list(s)}.`].filter(Boolean).join(' ')
 
@@ -77,7 +77,7 @@ export function drawSummary(canvas: HTMLCanvasElement, s: Summary, shape: Shape)
   ctx.shadowBlur = 18
   // drawn a few times so the shadow clears the lines away from the letters
   const write = (text: string, x: number, y: number) => { for (let i = 0; i < 4; i++) ctx.fillText(text, x, y) }
-  for (let i = 0; i < 4; i++) drawHeader(ctx, s.date, shape, PAD)
+  for (let i = 0; i < 4; i++) drawHeader(ctx, s.date, shape, PAD, true)
 
   if (s.days) {
     const base = allTimeAt - (s.longest ? 220 : 150)

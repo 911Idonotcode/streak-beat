@@ -349,7 +349,7 @@ function showDone(key: string) {
     heading: title(card),
     caption: caption(card),
     alt: (photo) => altText(card, photo),
-    drawing: (canvas, photo, shape) => drawCard(canvas, card, photo, shape),
+    drawing: (canvas, photo, shape) => drawCard(canvas, card, photo, shape, 1, true),
     fileName: `streak-it-${w.date}.jpg`,
     saved: w.photo ? async () => savedPhoto(await photoBlob(w), w) : null,
     heart: rate ? (on) => { card = cardFor(w, workouts, profile.units, now, on ? rate : undefined) } : undefined,
