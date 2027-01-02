@@ -91,7 +91,7 @@ function drawName(ctx: CanvasRenderingContext2D, x: number, y: number) {
 }
 
 /** Digital numbers, like the date printed on photos by a point-and-shoot camera. */
-const STAMP_FONT = '44px "DSEG7 Classic"'
+const STAMP_FONT = '34px "DSEG7 Classic"'
 /** "2026-12-28" becomes 12, 28 and '26. */
 export const stampParts = (date: string) => {
   const [y, m, d] = date.split('-')
@@ -106,16 +106,13 @@ export function drawHeader(ctx: CanvasRenderingContext2D, date: string, shape: S
   drawName(ctx, pad, HEADER[shape])
   ctx.save()
   ctx.font = STAMP_FONT
-  ctx.fillStyle = ctx.strokeStyle = '#FFA23A'
-  ctx.lineWidth = 2.5 // thickens the digits, so they hold up over a busy photo
-  ctx.lineJoin = 'round'
+  ctx.fillStyle = '#FFA23A'
   // Placed one part at a time: the font's own spaces are so narrow that "1 1" would read as 11.
   let x = W - pad
   for (const part of stampParts(date).reverse()) {
     x -= ctx.measureText(part).width
-    for (let i = 0; i < 4; i++) ctx.strokeText(part, x, HEADER[shape]) // repeated to deepen the shadow behind it
-    ctx.fillText(part, x, HEADER[shape])
-    x -= 28
+    for (let i = 0; i < 3; i++) ctx.fillText(part, x, HEADER[shape]) // repeated to deepen the shadow behind the thin digits
+    x -= 22
   }
   ctx.restore()
 }
