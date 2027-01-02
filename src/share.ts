@@ -82,10 +82,10 @@ export async function loadPhoto(file: Blob, longest = 2000): Promise<Photo> {
 
 export const FONT = '"Archivo Variable", Archivo, system-ui, sans-serif'
 /** The app's name is always in capitals and italics. */
-const NAME_FONT = `italic 800 48px ${FONT}`
+const NAME_FONT = `italic 800 52px ${FONT}`
 function drawName(ctx: CanvasRenderingContext2D, x: number, y: number) {
   ctx.font = NAME_FONT
-  const second = x + ctx.measureText('STREAK ').width + 7 // a slightly wider gap, so it reads as two words
+  const second = x + ctx.measureText('STREAK ').width + 8 // a slightly wider gap, so it reads as two words
   ctx.fillText('STREAK', x, y)
   ctx.fillText('IT', second, y)
 }
