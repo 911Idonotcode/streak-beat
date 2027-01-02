@@ -123,15 +123,16 @@ export function drawCard(canvas: HTMLCanvasElement, card: Card, photo: Photo | n
     const b = photoBox(photo.image.width, photo.image.height, W, H, photo.fx, photo.fy)
     ctx.drawImage(photo.image, b.x, b.y, b.w, b.h)
     let g = ctx.createLinearGradient(0, 0, 0, top + 130)
-    g.addColorStop(0, 'rgba(20,33,61,.8)')
+    g.addColorStop(0, `rgba(20,33,61,${shape === 'story' ? 0.7 : 0.8})`)
     g.addColorStop(1, 'rgba(20,33,61,0)')
     ctx.fillStyle = g
     ctx.fillRect(0, 0, W, top + 130)
     // the photo stays clear down to the bars, and the blue starts below them
     g = ctx.createLinearGradient(0, barsEnd, 0, H)
     g.addColorStop(0, 'rgba(20,33,61,0)')
-    g.addColorStop(Math.min(1, 70 / (H - barsEnd)), 'rgba(20,33,61,.82)')
-    g.addColorStop(1, 'rgba(20,33,61,.96)')
+    // a Story has a lot of picture below the text, so it is only tinted there
+    g.addColorStop(Math.min(1, 70 / (H - barsEnd)), `rgba(20,33,61,${shape === 'story' ? 0.55 : 0.82})`)
+    g.addColorStop(1, `rgba(20,33,61,${shape === 'story' ? 0.35 : 0.96})`)
     ctx.fillStyle = g
     ctx.fillRect(0, barsEnd, W, H - barsEnd)
     shadow(14, 0.9)

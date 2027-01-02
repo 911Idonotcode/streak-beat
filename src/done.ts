@@ -47,7 +47,8 @@ export function renderDone(app: HTMLElement, { heading, caption, alt, drawing, f
     </main>
     <div class="actions">
       <button type="button" class="cta" data-bluesky>Share to Bluesky</button>
-      <button type="button" class="second tall" data-instagram>Share to Instagram</button>
+      <div class="two"><button type="button" class="second tall" data-instagram="story">Instagram Story</button>
+        <button type="button" class="second tall" data-instagram="post">Instagram post</button></div>
       <button type="button" class="link plain" data-close>Not now</button>
       <p class="public">${heart ? 'Effort is never on the card.' : 'Heart rate and effort are not on this card.'}</p>
     </div></div>`
@@ -65,8 +66,9 @@ export function renderDone(app: HTMLElement, { heading, caption, alt, drawing, f
   let dirty = false // the photo or its position isn't saved yet
   let changed = false // it's a different photo, or removed
 
-  // The picture is made ahead of time: phones only open the share menu straight after a tap.
-  let picture: Promise<Blob> | null = null
+  // Both pictures are made ahead of time: phones only open the share menu straight after a tap.
+  const spare = document.createElement('canvas')
+  let pictures: Partial<Record<Shape, Promise<Blob>>> = {}
   let timer: number | undefined
   function draw() {
     drawing(canvas, photo, shape)
@@ -78,13 +80,20 @@ export function renderDone(app: HTMLElement, { heading, caption, alt, drawing, f
     $('[data-save]').hidden = !dirty
     $('[data-save]').textContent = photo ? 'Save photo' : 'Save without the photo'
     $('[data-close]').textContent = dirty ? 'Close without saving' : posted ? 'Done' : 'Not now'
-    picture = null
+    pictures = {}
     clearTimeout(timer)
-    timer = window.setTimeout(() => { getPicture().catch(() => {}) }, 150)
+    timer = window.setTimeout(async () => {
+      const made = pictures
+      for (const s of ['story', 'post'] as const) if (made === pictures) await getPicture(s).catch(() => {})
+    }, 150)
   }
-  function getPicture() {
-    clearTimeout(timer)
-    return (picture ??= toJpeg(canvas))
+  function getPicture(s: Shape) {
+    return (pictures[s] ??= (async () => {
+      // each picture is drawn on a canvas of its own size, separate from the preview
+      const own = s === shape ? canvas : spare
+      if (own === spare) drawing(spare, photo, s)
+      return toJpeg(own)
+    })())
   }
 
   app.querySelectorAll<HTMLElement>('[data-shape]').forEach((b) =>
@@ -192,7 +201,7 @@ export function renderDone(app: HTMLElement, { heading, caption, alt, drawing, f
     if (beat) beat.disabled = true
     btn.textContent = 'Posting…'
     try {
-      const uri = await post(text.value.trim(), await getPicture(), alt(!!photo))
+      const uri = await post(text.value.trim(), await getPicture('post'), alt(!!photo))
       compose(false)
       $<HTMLAnchorElement>('[data-posted] a').href = postUrl(uri)
       $('[data-posted]').hidden = false
@@ -211,16 +220,16 @@ export function renderDone(app: HTMLElement, { heading, caption, alt, drawing, f
     count()
   })
 
-  $('[data-instagram]').addEventListener('click', async () => {
+  app.querySelectorAll<HTMLElement>('[data-instagram]').forEach((b) => b.addEventListener('click', async () => {
     if (busy) return
     error('')
     try {
-      const how = await shareImage(await getPicture(), fileName)
+      const how = await shareImage(await getPicture(b.dataset.instagram as Shape), fileName)
       if (how === 'downloaded') error('This browser has no share menu, so the card was downloaded. You can add it to Instagram from there.')
     } catch {
       error('Couldn’t make the picture. Please try again.')
     }
-  })
+  }))
   $('[data-close]').addEventListener('click', close)
 
   if (beat) showHeart()
