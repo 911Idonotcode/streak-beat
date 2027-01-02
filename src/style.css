@@ -120,7 +120,7 @@ input[type='checkbox'] { width: 26px; height: 26px; margin: 0; flex: none; accen
 .done h1 { font-size: 28px; line-height: 34px; font-weight: 800; }
 .done header p { margin-top: 4px; color: var(--muted); }
 .cardbox { display: flex; justify-content: center; }
-.cardbox canvas { display: block; width: auto; height: auto; max-width: min(320px, 100%); max-height: 480px; border-radius: 16px; }
+.cardbox canvas { display: block; width: auto; height: auto; max-width: min(320px, 100%); border-radius: 16px; }
 .cardbox .movable { touch-action: none; cursor: grab; }
 .photo { display: flex; justify-content: center; gap: 24px; }
 .filebtn { position: relative; display: flex; align-items: center; cursor: pointer; border-radius: 8px; }

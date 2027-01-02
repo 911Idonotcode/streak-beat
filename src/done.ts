@@ -74,6 +74,9 @@ export function renderDone(app: HTMLElement, { heading, caption, alt, drawing, f
     drawing(canvas, photo, shape)
     canvas.setAttribute('aria-label', alt(!!photo))
     canvas.classList.toggle('movable', !!photo)
+    // A photo that only moves sideways leaves up and down swipes to scroll the page.
+    const sideways = photo && photoBox(photo.image.width, photo.image.height, W, HEIGHT[shape], 0, 0).h - HEIGHT[shape] <= 1
+    canvas.style.touchAction = sideways ? 'pan-y' : ''
     app.querySelectorAll<HTMLElement>('[data-shape]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.shape === shape)))
     $('[data-add]').textContent = photo ? 'Change photo' : 'Add a photo'
     $('[data-remove]').hidden = $('[data-tip]').hidden = !photo
@@ -125,19 +128,25 @@ export function renderDone(app: HTMLElement, { heading, caption, alt, drawing, f
   beat?.addEventListener('change', showHeart)
 
   // Drag to choose which part of the photo shows.
-  let from: { x: number; y: number; fx: number; fy: number } | null = null
+  let from: { x: number; y: number; fx: number; fy: number; moving: boolean } | null = null
   canvas.addEventListener('pointerdown', (e) => {
     if (!photo || busy) return
     canvas.setPointerCapture(e.pointerId)
-    from = { x: e.clientX, y: e.clientY, fx: photo.fx, fy: photo.fy }
+    from = { x: e.clientX, y: e.clientY, fx: photo.fx, fy: photo.fy, moving: false }
   })
   canvas.addEventListener('pointermove', (e) => {
     if (!from || !photo || busy) return
+    const [dx, dy] = [e.clientX - from.x, e.clientY - from.y]
+    if (!from.moving) {
+      if (Math.hypot(dx, dy) < 8) return // just a tap so far
+      if (canvas.style.touchAction && Math.abs(dy) > Math.abs(dx)) return void (from = null) // scrolling the page
+      from.moving = true
+    }
     const scale = W / canvas.getBoundingClientRect().width
     const box = photoBox(photo.image.width, photo.image.height, W, HEIGHT[shape], 0, 0)
     const slide = (start: number, moved: number, spare: number) => (spare > 1 ? Math.min(1, Math.max(0, start - (moved * scale) / spare)) : start)
-    photo.fx = slide(from.fx, e.clientX - from.x, box.w - W)
-    photo.fy = slide(from.fy, e.clientY - from.y, box.h - HEIGHT[shape])
+    photo.fx = slide(from.fx, dx, box.w - W)
+    photo.fy = slide(from.fy, dy, box.h - HEIGHT[shape])
     dirty = true
     draw()
   })
