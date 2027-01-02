@@ -7,9 +7,10 @@ import { addDays, streakOn, streakStatus } from './streak'
 import { contours } from './topo'
 
 export const W = 1080
-export type Shape = 'post' | 'story'
+/** `post` is for Bluesky and the feed. Instagram posts are `square`, because Instagram crops taller pictures to a square. */
+export type Shape = 'post' | 'square' | 'story'
 /** 4:5 for Bluesky and the Instagram feed, 9:16 for Stories. */
-export const HEIGHT: Record<Shape, number> = { post: 1350, story: 1920 }
+export const HEIGHT: Record<Shape, number> = { post: 1350, square: 1080, story: 1920 }
 export const MAX_POST = 300
 export const MAX_MESSAGE = 140
 /** On everything shared: in Bluesky captions, and printed on the picture, because Instagram takes no caption from a website. */
@@ -104,7 +105,7 @@ export const stampParts = (date: string) => {
 }
 
 /** Where the name and date sit. A Story leaves room above for Instagram's profile row, which covers the top of the picture. */
-const HEADER: Record<Shape, number> = { post: 76, story: 240 }
+const HEADER: Record<Shape, number> = { post: 76, square: 76, story: 240 }
 
 /** The name on the left and the date on the right, at the top of every card. A shared card has the hashtag under the name. */
 export function drawHeader(ctx: CanvasRenderingContext2D, date: string, shape: Shape, pad: number, shared: boolean) {

@@ -42,8 +42,8 @@ If these disagree, follow: the owner's latest message, then `PRD.md`, then this 
 - **Card contents:** streak, activity, time, distance and pace. Heart rate shows on the user's own feed, and on a shared card only when they turn on "Show heart rate" on the share screen, which starts off every time. Never effort, and never either one in the caption or the streak stats card.
 - **Bluesky caption:** filled in (using the workout's message if there is one), and editable before posting.
 - **Hashtags:** every Bluesky caption ends with `#StreakIt #echaleganas`. `#echaleganas` is also printed under the name on every shared picture, because a website can't fill in an Instagram caption. It isn't on the cards in the feed.
-- **Shapes:** 4:5 for Bluesky and the Instagram feed, 9:16 for Stories.
-- **Instagram:** through the phone's share menu, because a website can't post there directly. One "Share to Instagram" button sends the shape on screen. The Story / Post switch starts on Story, because a post picture sent to a Story leaves blank space around it. Bluesky always gets the post shape. In a Story the photo stays visible from top to bottom.
+- **Shapes:** 4:5 for Bluesky and the app's feed, square for Instagram posts (Instagram cropped the top off 4:5), 9:16 for Stories.
+- **Instagram:** through the phone's share menu, because a website can't post there directly. One "Share to Instagram" button sends the shape on screen. The Story / Post switch starts on Story, because a post picture sent to a Story leaves blank space around it. Bluesky always gets 4:5. In a Story the photo stays visible from top to bottom.
 
 Chosen while building, open to change:
 

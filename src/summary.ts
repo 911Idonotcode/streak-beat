@@ -80,10 +80,11 @@ export function drawSummary(canvas: HTMLCanvasElement, s: Summary, shape: Shape)
   for (let i = 0; i < 4; i++) drawHeader(ctx, s.date, shape, PAD, true)
 
   if (s.days) {
-    const base = allTimeAt - (s.longest ? 220 : 150)
+    const tight = shape === 'square' // less height, so the parts sit closer together
+    const base = allTimeAt - (s.longest ? (tight ? 140 : 220) : tight ? 110 : 150)
     font(700, 66)
     const side = Math.max(...s.beside.map((t) => ctx.measureText(t).width))
-    fit(String(s.days), 800, 390, W - PAD * 2 - side - 28)
+    fit(String(s.days), 800, tight ? 350 : 390, W - PAD * 2 - side - 28)
     write(String(s.days), PAD - 10, base)
     const x = PAD + ctx.measureText(String(s.days)).width + 18
     font(700, 66)
@@ -91,7 +92,7 @@ export function drawSummary(canvas: HTMLCanvasElement, s: Summary, shape: Shape)
     write(s.beside[1], x, base)
     if (s.longest) {
       font(500, 40)
-      write(`Longest streak: ${s.longest}`, PAD, base + 84)
+      write(`Longest streak: ${s.longest}`, PAD, base + (tight ? 62 : 84))
     }
   }
 

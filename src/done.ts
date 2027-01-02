@@ -27,7 +27,7 @@ export function renderDone(app: HTMLElement, { heading, caption, alt, drawing, f
     <header><h1>${esc(heading)}</h1><p>Your card is ready to share.</p></header>
     <main>
       <div class="switch" role="group" aria-label="Card shape">
-        <button type="button" data-shape="story">Story</button><button type="button" data-shape="post">Post</button></div>
+        <button type="button" data-shape="story">Story</button><button type="button" data-shape="square">Post</button></div>
       <div class="cardbox"><canvas role="img"></canvas></div>
       <div class="photo"${savePhoto ? '' : ' hidden'}>
         <label class="link filebtn"><span data-add>Add a photo</span><input type="file" accept="image/*"></label>
@@ -59,7 +59,7 @@ export function renderDone(app: HTMLElement, { heading, caption, alt, drawing, f
   const form = $<HTMLFormElement>('form')
   const error = (t: string) => { $('.error').textContent = t }
   let posted = false
-  // Instagram gets the shape on screen. It starts on Story, because a post sent to a Story leaves blank space around it.
+  // Instagram gets the shape on screen. It starts on Story, because a shorter picture leaves blank space around it there.
   let shape: Shape = 'story'
   let before: Shape = shape // goes back to this after a Bluesky post, which always uses the post shape
   let photo: Photo | null = null
@@ -77,7 +77,7 @@ export function renderDone(app: HTMLElement, { heading, caption, alt, drawing, f
     // A photo that only moves sideways leaves up and down swipes to scroll the page.
     const sideways = photo && photoBox(photo.image.width, photo.image.height, W, HEIGHT[shape], 0, 0).h - HEIGHT[shape] <= 1
     canvas.style.touchAction = sideways ? 'pan-y' : ''
-    app.querySelectorAll<HTMLElement>('[data-shape]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.shape === shape)))
+    app.querySelectorAll<HTMLElement>('[data-shape]').forEach((b) => b.setAttribute('aria-pressed', String((b.dataset.shape === 'story') === (shape === 'story'))))
     $('[data-add]').textContent = photo ? 'Change photo' : 'Add a photo'
     $('[data-remove]').hidden = $('[data-tip]').hidden = !photo
     $('[data-save]').hidden = !dirty
