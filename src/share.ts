@@ -18,6 +18,7 @@ export interface Card {
   streak: number
   message?: string
   alive: boolean
+  /** As "2026-12-28" */
   date: string
   when: string
   phrase: string
@@ -30,7 +31,6 @@ export function cardFor(w: Workout, workouts: Workout[], units: Units, today: st
   const minutes = Math.max(1, Math.floor(w.durationSeconds / 60))
   const now = streakStatus(workouts, today)
   const activity = activityById(w.activity)
-  const date = shortDate(w.date)
   const stats: [string, string][] = [[activity.name, duration(w.durationSeconds)]]
   if (w.distanceMeters) {
     stats.push(['Distance', `${fromMeters(w.distanceMeters, units)} ${units}`], ['Pace', pace(w.durationSeconds, w.distanceMeters, units)])
@@ -40,8 +40,8 @@ export function cardFor(w: Workout, workouts: Workout[], units: Units, today: st
     streak,
     message: w.note,
     alive: streak > 0 && now.current > 0 && w.date > addDays(now.safeUntil!, -2 - now.current),
-    date,
-    when: w.date === today ? 'today' : w.date === addDays(today, -1) ? 'yesterday' : `on ${date}`,
+    date: w.date,
+    when: w.date === today ? 'today' : w.date === addDays(today, -1) ? 'yesterday' : `on ${shortDate(w.date)}`,
     phrase: `${minutes} minute ${activity.phrase}`,
     stats,
   }
@@ -52,7 +52,7 @@ export function caption(c: Card): string {
   return [title(c), c.message || `${c.phrase} ${c.when}.`, '#StreakIt'].join(' ')
 }
 export const altText = (c: Card, photo: boolean) =>
-  `STREAK IT card${photo ? ' over a photo' : ''}: ${c.streak} day streak, ${c.date}. ${c.stats.map((s) => s.join(' ')).join(', ')}.`
+  `STREAK IT card${photo ? ' over a photo' : ''}: ${c.streak} day streak, ${shortDate(c.date)}. ${c.stats.map((s) => s.join(' ')).join(', ')}.`
 
 // ── drawing ──
 export interface Photo {
@@ -90,19 +90,37 @@ function drawName(ctx: CanvasRenderingContext2D, x: number, y: number) {
   ctx.fillText('IT', second, y)
 }
 
+/** Digital numbers, like the date printed on photos by a point-and-shoot camera. */
+const STAMP_FONT = '44px "DSEG7 Classic"'
+/** "2026-12-28" becomes 12, 28 and '26. */
+export const stampParts = (date: string) => {
+  const [y, m, d] = date.split('-')
+  return [String(Number(m)), String(Number(d)), `'${y.slice(2)}`]
+}
+
 /** Where the name and date sit. A Story leaves room above for Instagram's profile row, which covers the top of the picture. */
 const HEADER: Record<Shape, number> = { post: 76, story: 240 }
 
 /** The name on the left and the date on the right, at the top of every card. */
 export function drawHeader(ctx: CanvasRenderingContext2D, date: string, shape: Shape, pad: number) {
   drawName(ctx, pad, HEADER[shape])
-  ctx.font = `500 40px ${FONT}`
-  ctx.textAlign = 'right'
-  ctx.fillText(date, W - pad, HEADER[shape])
-  ctx.textAlign = 'left'
+  ctx.save()
+  ctx.font = STAMP_FONT
+  ctx.fillStyle = ctx.strokeStyle = '#FFA23A'
+  ctx.lineWidth = 2.5 // thickens the digits, so they hold up over a busy photo
+  ctx.lineJoin = 'round'
+  // Placed one part at a time: the font's own spaces are so narrow that "1 1" would read as 11.
+  let x = W - pad
+  for (const part of stampParts(date).reverse()) {
+    x -= ctx.measureText(part).width
+    for (let i = 0; i < 4; i++) ctx.strokeText(part, x, HEADER[shape]) // repeated to deepen the shadow behind it
+    ctx.fillText(part, x, HEADER[shape])
+    x -= 28
+  }
+  ctx.restore()
 }
 export const loadFonts = () =>
-  Promise.all([...[500, 700, 800].map((w) => `${w} 40px ${FONT}`), NAME_FONT].map((f) => document.fonts.load(f, 'STREAK day 13'))).catch(() => [])
+  Promise.all([...[500, 700, 800].map((w) => `${w} 40px ${FONT}`), NAME_FONT, STAMP_FONT].map((f) => document.fonts.load(f, 'STREAK day 13'))).catch(() => [])
 
 export function drawCard(canvas: HTMLCanvasElement, card: Card, photo: Photo | null, shape: Shape, scale = 1) {
   const H = HEIGHT[shape]

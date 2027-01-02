@@ -1,3 +1,5 @@
+/* The date on cards. Font by Keshikan, SIL Open Font License: see fonts/DSEG-LICENSE.txt */
+@font-face { font-family: 'DSEG7 Classic'; src: url('./fonts/DSEG7Classic-Bold.woff2') format('woff2'); font-display: block; }
 :root {
   --ember: #c2410c; --midnight: #14213d; --blue: #2563eb; --green: #15803d;
   --bg: #f5f6f8; --muted: #56607a; --line: #c5ccd9; --soft: #dce1ea;

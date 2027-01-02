@@ -57,6 +57,8 @@ These replace the Home design in `screens/1-home.png`.
 - **Card number:** 30% smaller than in the Done design, so more of the photo shows. Over a photo, the number, the words beside it and the bars are smaller again, by about a third.
 - **Bars on the card:** always all filled, as decoration, because any length counts.
 - **Days with no workout:** a line such as "2 rest days". Today and yesterday are never called rest days, because they can still be logged.
+- **Date on the card:** orange digital numbers such as `12 28 '26`, like the date a point-and-shoot camera prints on photos. The font is DSEG7 Classic (`src/fonts`, free to use under the SIL Open Font License).
+- **Name on the card:** 30% bigger than first designed. In Stories it sits lower, to leave room for Instagram's profile row.
 - **Under the card:** the message and its three buttons are black (`#000`).
 - **Message:** up to 140 characters under the card, public, written on the Log screen or in the feed. It replaces the note and is still stored as `note`.
 - **Photos:** saved with the workout in the user's Bluesky account, and public. The app says so next to the photo button, and saves only when the user taps "Save photo" or posts to Bluesky.

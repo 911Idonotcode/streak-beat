@@ -1,7 +1,7 @@
 // The streak stats card: the current streak, and everything ever logged, over map contour lines.
 import { activityById } from './config'
 import type { Units, Workout } from './data'
-import { fromMeters, hours, plural, shortDate } from './format'
+import { fromMeters, hours, plural } from './format'
 import { FONT, HEIGHT, W, drawHeader, type Shape } from './share'
 import { allTime } from './stats'
 import { streakStatus } from './streak'
@@ -26,7 +26,7 @@ export function summaryFor(list: Workout[], units: Units, today: string): Summar
     days: st.current || st.longest,
     beside: st.current ? ['day', 'streak'] : [`${st.longest === 1 ? 'day' : 'days'}, my`, 'longest streak'],
     longest: st.current ? plural(st.longest, 'day') : '',
-    date: shortDate(today),
+    date: today,
     workouts: plural(all.activities, 'workout'),
     time: hours(all.seconds),
     stats: all.each.map((a) => [activityById(a.activity).name, a.meters ? `${fromMeters(a.meters, units)} ${units}` : hours(a.seconds)]),

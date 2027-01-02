@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Workout } from './data'
-import { altText, caption, cardFor, photoBox, title } from './share'
+import { altText, caption, cardFor, photoBox, stampParts, title } from './share'
 import { addDays, streakOn } from './streak'
 
 const run = (first: string, n: number): Workout[] =>
@@ -25,10 +25,13 @@ describe('streak number on the card', () => {
 describe('card and caption', () => {
   const card = cardFor(last, thirteen, 'mi', today)
   it('shows streak, activity, time, distance and pace', () => {
-    expect(card).toMatchObject({ streak: 13, date: 'Dec 28', stats: [['Run', '45 min'], ['Distance', '4.5 mi'], ['Pace', '10:00 /mi']] })
+    expect(card).toMatchObject({ streak: 13, date: '2026-12-28', stats: [['Run', '45 min'], ['Distance', '4.5 mi'], ['Pace', '10:00 /mi']] })
   })
   it('leaves out distance and pace when there is none', () => {
     expect(cardFor({ ...last, activity: 'sauna', distanceMeters: undefined }, thirteen, 'mi', today).stats).toEqual([['Sauna', '45 min']])
+  })
+  it('describes the picture with a date people can read', () => {
+    expect(altText(card, false)).toContain('13 day streak, Dec 28.')
   })
   it('fills in the caption', () => {
     expect(caption(card)).toBe('Day 13. Streak alive. 45 minute run today. #StreakIt')
@@ -55,6 +58,13 @@ describe('card and caption', () => {
     const all = JSON.stringify(c) + caption(c) + altText(c, true)
     expect(all).not.toMatch(/151|effort|heart/i)
     expect(c).toEqual(card)
+  })
+})
+
+describe('date stamp', () => {
+  it('reads like a point-and-shoot camera: month, day, year', () => {
+    expect(stampParts('2026-12-28')).toEqual(['12', '28', "'26"])
+    expect(stampParts('2027-01-01')).toEqual(['1', '1', "'27"])
   })
 })
 
