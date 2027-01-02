@@ -2,8 +2,8 @@
 import { RichText, type Agent } from '@atproto/api'
 import { activityById } from './config'
 import type { Units, Workout } from './data'
-import { duration, fromMeters, pace, plural, shortDate } from './format'
-import { addDays, secondsByDate, streakOn, streakStatus } from './streak'
+import { duration, fromMeters, pace, shortDate } from './format'
+import { addDays, streakOn, streakStatus } from './streak'
 import { contours } from './topo'
 
 export const W = 1080
@@ -13,13 +13,9 @@ export const HEIGHT: Record<Shape, number> = { post: 1350, story: 1920 }
 export const MAX_POST = 300
 export const MAX_MESSAGE = 140
 
-/** Everything the card may show. Heart rate and effort are deliberately not here. */
+/** Everything the card may show. Heart rate is only ever in `stats`, and only when asked for. Effort never is. */
 export interface Card {
-  /** 0 when the day is under 30 minutes. The card then shows this workout's minutes. */
   streak: number
-  minutes: number
-  /** Bars filled in, one per minute of the day, up to 30. */
-  filled: number
   message?: string
   alive: boolean
   date: string
@@ -28,10 +24,10 @@ export interface Card {
   stats: [string, string][]
 }
 
-export function cardFor(w: Workout, workouts: Workout[], units: Units, today: string): Card {
+/** `heartRate` is passed in only where it may be shown: the user's own feed, or a card they chose to show it on. */
+export function cardFor(w: Workout, workouts: Workout[], units: Units, today: string, heartRate?: number): Card {
   const streak = streakOn(workouts, w.date)
   const minutes = Math.max(1, Math.floor(w.durationSeconds / 60))
-  const day = secondsByDate(workouts).get(w.date) ?? 0
   const now = streakStatus(workouts, today)
   const activity = activityById(w.activity)
   const date = shortDate(w.date)
@@ -39,10 +35,9 @@ export function cardFor(w: Workout, workouts: Workout[], units: Units, today: st
   if (w.distanceMeters) {
     stats.push(['Distance', `${fromMeters(w.distanceMeters, units)} ${units}`], ['Pace', pace(w.durationSeconds, w.distanceMeters, units)])
   }
+  if (heartRate) stats.push(['Heart rate', `${heartRate} bpm`])
   return {
     streak,
-    minutes,
-    filled: Math.min(30, Math.floor(day / 60)),
     message: w.note,
     alive: streak > 0 && now.current > 0 && w.date > addDays(now.safeUntil!, -2 - now.current),
     date,
@@ -52,14 +47,12 @@ export function cardFor(w: Workout, workouts: Workout[], units: Units, today: st
   }
 }
 
-export const title = (c: Card) => !c.streak ? `${plural(c.minutes, 'minute')} logged.` : `Day ${c.streak}.${!c.alive ? '' : c.streak === 1 ? ' Streak started.' : ' Streak alive.'}`
+export const title = (c: Card) => `Day ${c.streak}.${!c.alive ? '' : c.streak === 1 ? ' Streak started.' : ' Streak alive.'}`
 export function caption(c: Card): string {
-  const did = `${c.phrase} ${c.when}.`
-  const parts = c.streak ? [title(c), c.message || did] : [did, c.message]
-  return [...parts, '#StreakIt'].filter(Boolean).join(' ')
+  return [title(c), c.message || `${c.phrase} ${c.when}.`, '#StreakIt'].join(' ')
 }
 export const altText = (c: Card, photo: boolean) =>
-  `STREAK IT card${photo ? ' over a photo' : ''}: ${c.streak ? `${c.streak} day streak` : `${plural(c.minutes, 'minute')} logged`}, ${c.date}. ${c.stats.map((s) => s.join(' ')).join(', ')}.`
+  `STREAK IT card${photo ? ' over a photo' : ''}: ${c.streak} day streak, ${c.date}. ${c.stats.map((s) => s.join(' ')).join(', ')}.`
 
 // ── drawing ──
 export interface Photo {
@@ -161,26 +154,30 @@ export function drawCard(canvas: HTMLCanvasElement, card: Card, photo: Photo | n
   ctx.textAlign = 'left'
 
   // stats, spread from edge to edge
-  const widths = card.stats.map(([label, value]) => {
-    font(700, 52)
+  const measure = (k: number) => card.stats.map(([label, value]) => {
+    font(700, 52 * k)
     const v = ctx.measureText(value).width
-    font(500, 34)
+    font(500, 34 * k)
     return Math.max(v, ctx.measureText(label).width)
   })
-  const gap = card.stats.length > 1 ? (W - PAD * 2 - widths.reduce((a, b) => a + b, 0)) / (card.stats.length - 1) : 0
+  const sum = (list: number[]) => list.reduce((a, b) => a + b, 0)
+  const space = W - PAD * 2 - 40 * (card.stats.length - 1)
+  const k = Math.min(1, space / sum(measure(1))) // four long stats get a little smaller to fit
+  const widths = measure(k)
+  const gap = card.stats.length > 1 ? (W - PAD * 2 - sum(widths)) / (card.stats.length - 1) : 0
   let x = PAD
   card.stats.forEach(([label, value], i) => {
-    font(500, 34)
+    font(500, 34 * k)
     ctx.fillText(label, x, bottom - 66)
-    font(700, 52)
+    font(700, 52 * k)
     ctx.fillText(value, x, bottom - 8)
     x += widths[i] + gap
   })
 
-  // the 30 bars, one per minute
+  // the 30 bars
   shadow(10, 0.7)
   for (let i = 0; i < 30; i++) {
-    ctx.fillStyle = i < card.filled ? '#FFB27D' : 'rgba(255,255,255,.28)'
+    ctx.fillStyle = '#FFB27D'
     ctx.beginPath()
     ctx.roundRect(PAD + (i * (W - PAD * 2 - 16)) / 29, barsTop, 16, barHeight, 8)
     ctx.fill()
@@ -188,8 +185,8 @@ export function drawCard(canvas: HTMLCanvasElement, card: Card, photo: Photo | n
 
   // the big number: larger when there's no photo
   ctx.fillStyle = '#FFF'
-  const text = String(card.streak || card.minutes)
-  const beside = card.streak ? ['day', 'streak'] : [card.minutes === 1 ? 'minute' : 'minutes', 'logged']
+  const text = String(card.streak)
+  const beside = ['day', 'streak']
   const side = photo ? 40 : 66
   font(700, side)
   const sideWidth = Math.max(...beside.map((t) => ctx.measureText(t).width))

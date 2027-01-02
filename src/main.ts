@@ -14,7 +14,7 @@ import { dayName, duration, effortWord, esc, fromMeters, hours, longDate, pace, 
 import { altText, caption, cardFor, drawCard, title, toJpeg } from './share'
 import { streakTotals, type Range } from './stats'
 import { drawSummary, summaryAlt, summaryCaption, summaryFor } from './summary'
-import { DAY_GOAL_SECONDS, addDays, canLog, localDate, secondsByDate, streakOn, streakStatus, weekOf } from './streak'
+import { addDays, canLog, localDate, secondsByDate, streakStatus, weekOf } from './streak'
 import { attachHandleTypeahead } from './typeahead'
 
 const app = document.querySelector<HTMLElement>('#app')!
@@ -116,9 +116,9 @@ function renderSignIn(message = '') {
     <header class="bar"><span class="brand">STREAK IT</span></header>
     <main>
       <section class="hero">
-        <h1><span class="big">30</span><span class="side">minutes<br>a day</span></h1>
+        <h1><span class="big">1</span><span class="side">workout<br>a day</span></h1>
         <div class="bars" aria-hidden="true">${'<span class="on"></span>'.repeat(30)}</div>
-        <p>Keep a daily fitness streak. A walk, a ride, a swim or a good stretch all count.</p>
+        <p>Keep a daily fitness streak. Any length counts. A walk, a ride, a swim or a good stretch all count.</p>
       </section>
       <form class="card">
         <label class="field">Bluesky handle
@@ -206,7 +206,7 @@ function bindUnits(pick: (u: Units) => void) {
 function weekMark(date: string, now: string, totals: Map<string, number>) {
   const mark = (label: string, body: string) =>
     `<svg width="32" height="32" viewBox="0 0 32 32" role="img" aria-label="${label}">${body}</svg>`
-  if ((totals.get(date) ?? 0) >= DAY_GOAL_SECONDS) {
+  if (totals.has(date)) {
     const recovery = workouts.every((w) => w.date !== date || activityById(w.activity).recovery)
     return recovery
       ? mark('Active recovery', '<circle cx="16" cy="16" r="14.5" fill="#FFF" stroke="#15803D" stroke-width="3"/><path d="M9 18c2.5-4 4.5-4 7 0s4.5 4 7 0" fill="none" stroke="#15803D" stroke-width="2.6" stroke-linecap="round"/>')
@@ -214,17 +214,16 @@ function weekMark(date: string, now: string, totals: Map<string, number>) {
   }
   if (date === now) return mark('Today, not done yet', '<circle cx="16" cy="16" r="14.5" fill="none" stroke="#6B7690" stroke-width="2" stroke-dasharray="4 4"/>')
   if (date > now) return mark('Not here yet', '<circle cx="16" cy="16" r="14.5" fill="none" stroke="#DCE1EA" stroke-width="2"/>')
-  return mark('Under 30 minutes', '<circle cx="16" cy="16" r="15" fill="#E9ECF2"/><path d="M11 16h10" stroke="#56607A" stroke-width="2.6" stroke-linecap="round"/>')
+  return mark('No workout', '<circle cx="16" cy="16" r="15" fill="#E9ECF2"/><path d="M11 16h10" stroke="#56607A" stroke-width="2.6" stroke-linecap="round"/>')
 }
 
 function renderHome() {
   const now = today()
   const st = streakStatus(workouts, now)
-  const yesterdayMin = Math.floor(st.yesterdaySeconds / 60)
   const risk = st.atRisk
     ? `<section class="card risk">
         <h2>${ICON.alert}Streak at risk</h2>
-        <p>Log yesterday by midnight to keep your streak.${yesterdayMin ? ` Yesterday has ${yesterdayMin} of 30 minutes so far.` : ''}</p>
+        <p>Log yesterday by midnight to keep your streak.</p>
         <button type="button" class="second" data-yesterday>Log yesterday</button>
       </section>`
     : ''
@@ -240,9 +239,11 @@ function renderHome() {
     <div class="dock"><button type="button" class="cta" data-log>Log workout</button></div>
     ${nav('home')}</div>`
   bindNav()
+  const device = loadPrivate(store.did)
   renderFeed($('.feed'), {
     workouts, units: profile.units, today: now, limit: feedLimit, problem,
     photo: photoBlob,
+    heartRate: (w) => device[w.key]?.heartRate ?? w.heartRate,
     async saveMessage(w, message) {
       const next: Workout = { ...w, note: message || undefined }
       await store.saveWorkout(next)
@@ -341,7 +342,9 @@ function showDone(key: string) {
   const found = workouts.find((x) => x.key === key)
   if (!found) return show({ view: 'home' })
   let w = found
-  const card = cardFor(w, workouts, profile.units, today())
+  const now = today()
+  const rate = loadPrivate(store.did)[key]?.heartRate ?? w.heartRate
+  let card = cardFor(w, workouts, profile.units, now)
   renderDone(app, {
     heading: title(card),
     caption: caption(card),
@@ -349,6 +352,7 @@ function showDone(key: string) {
     drawing: (canvas, photo, shape) => drawCard(canvas, card, photo, shape),
     fileName: `streak-it-${w.date}.jpg`,
     saved: w.photo ? async () => savedPhoto(await photoBlob(w), w) : null,
+    heart: rate ? (on) => { card = cardFor(w, workouts, profile.units, now, on ? rate : undefined) } : undefined,
     async savePhoto(photo, changed) {
       const { photo: old, photoX: _x, photoY: _y, ...rest } = w
       const next: Workout = photo
@@ -395,7 +399,6 @@ function renderLog(v: { key?: string; date?: string }) {
       <section class="card tight">
         <h2>What did you do?</h2>
         <div class="grid">${choices.map((a) => `<button type="button" class="pick" data-act="${a.id}">${a.name}</button>`).join('')}</div>
-        <p class="hint" data-sauna hidden>You can split this up or combine it with stretching or an easy walk.</p>
       </section>
       <section class="card tight">
         <h2>How long?</h2>
@@ -462,18 +465,12 @@ function renderLog(v: { key?: string; date?: string }) {
   function preview(): string {
     const secs = seconds()
     if (secs === null) return 'Use minutes, and seconds from 0 to 59.'
-    if (!secs) return '30 minutes in a day keeps your streak going.'
+    if (!secs) return 'Any workout keeps your streak going, however short.'
     const day = date === now ? 'today' : 'yesterday'
     const others = workouts.filter((w) => w.key !== key)
     const before = streakStatus(others, now)
     const after = streakStatus([...others, { date, durationSeconds: secs }], now)
-    const had = day === 'today' ? before.todaySeconds : before.yesterdaySeconds
-    const total = had + secs
-    if (total < DAY_GOAL_SECONDS) {
-      const left = Math.ceil((DAY_GOAL_SECONDS - total) / 60)
-      return `That makes ${Math.floor(total / 60)} of 30 minutes ${day}. ${left} more to go.`
-    }
-    if (had >= DAY_GOAL_SECONDS) return `${day === 'today' ? 'Today' : 'Yesterday'} is already covered. This adds to it.`
+    if (others.some((w) => w.date === date)) return `${day === 'today' ? 'Today' : 'Yesterday'} is already covered. This adds to it.`
     if (after.atRisk) return `That covers today. Log yesterday too, by midnight, to keep your streak.`
     if (after.current > before.current) return `That covers ${day}. Saving takes you to day ${after.current}.`
     return `That covers ${day}. Saving keeps your streak at ${plural(after.current, 'day')}.`
@@ -484,10 +481,7 @@ function renderLog(v: { key?: string; date?: string }) {
     app.querySelectorAll<HTMLElement>('[data-act]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.act === activity)))
     const secs = seconds()
     app.querySelectorAll<HTMLElement>('[data-min]').forEach((b) => b.setAttribute('aria-pressed', String(secs === Number(b.dataset.min) * 60)))
-    if (!locked) {
-      $('[data-sauna]').hidden = activity !== 'sauna'
-      $('[data-preview]').textContent = preview()
-    }
+    if (!locked) $('[data-preview]').textContent = preview()
     countMessage(message.value, $('[data-left]'))
     $('.toggle').setAttribute('aria-expanded', String(detailsOpen))
     $('.toggle .blue').textContent = detailsOpen ? 'Hide' : 'Show'
@@ -573,8 +567,8 @@ function renderLog(v: { key?: string; date?: string }) {
       workouts = [...workouts.filter((w) => w.key !== key), saved]
       const after = streakStatus(workouts, today())
       if (!editing) homeScroll = 0 // the new card is at the top
-      // Below 30 minutes there's more to log today, and a streak at risk needs yesterday logged first.
-      const showCard = !editing && !after.atRisk && streakOn(workouts, saved.date) > 0
+      // A streak at risk needs yesterday logged first.
+      const showCard = !editing && !after.atRisk
       if (!showCard || !form.isConnected) toast('Saved.')
       if (form.isConnected && showCard) {
         const next: View = { view: 'done', key }

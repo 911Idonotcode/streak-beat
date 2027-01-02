@@ -11,22 +11,19 @@ const day = (n: number) => addDays('2026-03-01', n - 1)
 const twelve = run(day(1), 12)
 
 describe('what counts as a day', () => {
-  it('29 min 59 sec does not count', () => {
-    expect(streakStatus([s(day(1), 29 * MIN + 59)], day(1)).current).toBe(0)
+  it.each([['1 second', 1], ['26 min 11 sec', 26 * MIN + 11], ['2 hours', 120 * MIN]])('any logged workout counts: %s', (_name, seconds) => {
+    expect(streakStatus([s(day(1), seconds)], day(1))).toMatchObject({ current: 1, longest: 1 })
+    expect(streakStatus([...twelve, s(day(13), seconds)], day(13)).current).toBe(13)
   })
-  it('30 min 00 sec counts', () => {
-    expect(streakStatus([s(day(1), 30 * MIN)], day(1)).current).toBe(1)
+  it('several workouts on one day are still one day', () => {
+    expect(streakStatus([s(day(1), 10 * MIN), s(day(1), 20 * MIN)], day(1)).current).toBe(1)
   })
-  it('several sessions on one day add up (10 min walk and 20 min stretching)', () => {
-    const r = streakStatus([s(day(1), 10 * MIN), s(day(1), 20 * MIN)], day(1))
-    expect(r).toMatchObject({ current: 1, todaySeconds: 1800 })
-  })
-  it('30 min of sauna counts like any workout', () => {
+  it('sauna counts like any workout', () => {
     const sauna = { ...s(day(1)), activity: 'sauna' }
     expect(streakStatus([sauna], day(1)).current).toBe(1)
   })
-  it('sessions on different days do not add up', () => {
-    expect(streakStatus([s(day(1), 15 * MIN), s(day(2), 15 * MIN)], day(2)).current).toBe(0)
+  it('short workouts two days running make a 2 day streak', () => {
+    expect(streakStatus([s(day(1), 5 * MIN), s(day(2), 15 * MIN)], day(2)).current).toBe(2)
   })
 })
 
@@ -93,12 +90,13 @@ describe('calendar edges', () => {
 })
 
 describe('changes', () => {
-  it('deleting a workout that drops the day below 30 min works the streak out again', () => {
+  it('deleting one of two workouts keeps the day, and deleting both works the streak out again', () => {
     const keep = s(day(13), 20 * MIN)
     const gone = s(day(13), 10 * MIN)
     const all = [...twelve, keep, gone]
     expect(streakStatus(all, day(13)).current).toBe(13)
-    expect(streakStatus(all.filter((w) => w !== gone), day(13)).current).toBe(12)
+    expect(streakStatus(all.filter((w) => w !== gone), day(13)).current).toBe(13)
+    expect(streakStatus(twelve, day(13)).current).toBe(12)
   })
   it('deleting from the middle splits the run', () => {
     expect(streakStatus(twelve.filter((w) => w.date !== day(5)), day(12))).toMatchObject({ current: 7, longest: 7 })

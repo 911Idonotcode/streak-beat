@@ -2,7 +2,7 @@
 
 Dec 27, 2026 · Andres
 
-STREAK IT is a simple phone-friendly web app that helps anyone, from walkers to triathletes, start and keep a daily fitness streak. Thirty minutes counts, whatever the activity. The first version uses manual logging, Bluesky sign-in, teams and shareable streak cards.
+STREAK IT is a simple phone-friendly web app that helps anyone, from walkers to triathletes, start and keep a daily fitness streak. Any logged workout counts, whatever the activity or length. The first version uses manual logging, Bluesky sign-in, teams and shareable streak cards.
 
 ## Problem, users and goals
 
@@ -31,22 +31,21 @@ These targets are starting guesses, not benchmarks.
 
 ## Streak rules
 
-A streak grows by one for each calendar day with at least 30 minutes logged. Active recovery counts.
+A streak grows by one for each calendar day with at least one workout logged, of any length. Active recovery counts. (Changed January 1, 2027; it used to need 30 minutes.)
 
 | Day type | Examples | Counts |
 | --- | --- | --- |
-| Workout | Walk, run, ride, swim, strength, triathlon training | Yes, at 30 minutes |
-| Active recovery | Easy walk, stretching, sauna | Yes, at 30 minutes |
-| Under 30 minutes, for any reason |  | No, the streak resets |
+| Workout | Walk, run, ride, swim, strength, triathlon training | Yes |
+| Active recovery | Easy walk, stretching, sauna | Yes |
+| Nothing logged, for any reason |  | No, the streak resets |
 
 **Confirmed details**
 
-- Several short sessions in one day add up toward 30 minutes.
+- Several workouts on one day count as one day.
 - A day follows the user’s own time zone.
 - Users get 24 hours after a day ends to log it. Yesterday’s workout can be logged until midnight tonight; after that, the streak ends.
-- Active recovery needs 30 minutes in total. Sauna counts in full and can be combined with stretching or an easy walk.
 - Until that deadline, Home keeps showing the earlier streak, marked “at risk”.
-- After the deadline, a workout’s activity, day and time are locked, so an old day can’t be topped up to revive a streak. Other details can change, and it can still be deleted.
+- After the deadline, a workout’s activity, day and time are locked, so an old day can’t be changed to revive a streak. Other details can change, and it can still be deleted.
 - A missed day ends the streak, including for illness or injury. There is no pause. Users restart at day 1 when they’re ready, and their longest streak stays visible.
 
 ## MVP scope
@@ -117,6 +116,7 @@ Workouts are saved publicly in each person’s Bluesky account. That suits manua
 | Messages and photos the user saves |  |
 
 - Heart rate and effort become public only when the user turns on sharing for that workout. The switch is off each time.
+- A share card shows heart rate only when the user turns on “Show heart rate” for that card. That switch is also off each time.
 - The app says plainly, before the first log, that workouts are public.
 - Data kept on the device is lost if the user changes phones or clears the browser, so a download option matters.
 

@@ -14,13 +14,11 @@ describe('streak number on the card', () => {
     expect(streakOn(thirteen, '2026-12-28')).toBe(13)
     expect(streakOn(thirteen, '2026-12-27')).toBe(12)
   })
-  it('a day under 30 minutes shows its minutes instead', () => {
-    const short: Workout = { ...last, key: 's', activity: 'walk', distanceMeters: undefined, durationSeconds: 1200, date: '2026-12-01' }
-    const c = cardFor(short, [short], 'mi', today)
-    expect(c).toMatchObject({ streak: 0, minutes: 20, filled: 20 })
-    expect(title(c)).toBe('20 minutes logged.')
-    expect(caption(c)).toBe('20 minute walk on Dec 1. #StreakIt')
-    expect(altText(c, false)).not.toContain('0 day')
+  it('a short workout counts, so it shows the streak too', () => {
+    const short: Workout = { ...last, activity: 'strength', distanceMeters: undefined, durationSeconds: 1571 }
+    const c = cardFor(short, [...thirteen.slice(0, 12), short], 'mi', today)
+    expect(c).toMatchObject({ streak: 13, stats: [['Strength', '26:11 min']] })
+    expect(caption(c)).toBe('Day 13. Streak alive. 26 minute strength workout today. #StreakIt')
   })
 })
 
@@ -46,7 +44,13 @@ describe('card and caption', () => {
     expect(title(cardFor(thirteen[0], thirteen.slice(0, 1), 'mi', '2026-12-16'))).toBe('Day 1. Streak started.')
     expect(title(cardFor(last, thirteen, 'mi', '2027-01-05'))).toBe('Day 13.')
   })
-  it('never carries heart rate or effort, even when shared on the workout', () => {
+  it('shows heart rate only when asked to, and never in the caption', () => {
+    const c = cardFor({ ...last, effort: 9 }, thirteen, 'mi', today, 151)
+    expect(c.stats).toEqual([...card.stats, ['Heart rate', '151 bpm']])
+    expect(caption(c)).not.toMatch(/151|heart/i)
+    expect(JSON.stringify(c) + altText(c, true)).not.toMatch(/effort/i)
+  })
+  it('leaves heart rate and effort out otherwise, even when shared on the workout', () => {
     const c = cardFor({ ...last, heartRate: 151, effort: 9 }, thirteen, 'mi', today)
     const all = JSON.stringify(c) + caption(c) + altText(c, true)
     expect(all).not.toMatch(/151|effort|heart/i)

@@ -2,7 +2,7 @@
 import { activityById } from './config'
 import type { Workout } from './data'
 import { shortDate, longDate } from './format'
-import { DAY_GOAL_SECONDS, addDays, secondsByDate, weekOf, type StreakStatus } from './streak'
+import { addDays, secondsByDate, weekOf, type StreakStatus } from './streak'
 
 const newestFirst = (a: Workout, b: Workout) => b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt)
 
@@ -71,9 +71,7 @@ export interface Bar {
   /** Short text under the bar; empty where there's no room. */
   label: string
   name: string
-  /** Time on days that reached 30 minutes, and on days that didn't. */
-  streak: number
-  other: number
+  seconds: number
 }
 export interface Chart {
   title: string
@@ -86,8 +84,7 @@ const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 
 /** The period containing `anchor`. */
 export function chart(workouts: Workout[], range: Range, anchor: string): Chart {
   const totals = secondsByDate(workouts)
-  const split = (date: string, seconds = totals.get(date) ?? 0) =>
-    (totals.get(date) ?? 0) >= DAY_GOAL_SECONDS ? { streak: seconds, other: 0 } : { streak: 0, other: seconds }
+  const on = (date: string) => totals.get(date) ?? 0
   const [year, month] = anchor.split('-')
   let title: string
   let bars: Bar[]
@@ -97,28 +94,27 @@ export function chart(workouts: Workout[], range: Range, anchor: string): Chart 
     bars = workouts
       .filter((w) => w.date === anchor)
       .sort((a, b) => a.createdAt.localeCompare(b.createdAt))
-      .map((w) => ({ label: '', name: activityById(w.activity).name, ...split(anchor, w.durationSeconds) }))
+      .map((w) => ({ label: '', name: activityById(w.activity).name, seconds: w.durationSeconds }))
   } else if (range === 'week') {
     const days = weekOf(anchor)
     title = `${shortDate(days[0])} – ${shortDate(days[6])}`
-    bars = days.map((d, i) => ({ label: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'][i], name: longDate(d), ...split(d) }))
+    bars = days.map((d, i) => ({ label: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'][i], name: longDate(d), seconds: on(d) }))
   } else if (range === 'month') {
     title = `${MONTHS[Number(month) - 1]} ${year}`
     bars = []
     for (let d = `${year}-${month}-01`; d.slice(0, 7) === `${year}-${month}`; d = addDays(d, 1)) {
       const n = Number(d.slice(8))
-      bars.push({ label: n === 1 || n % 7 === 1 ? String(n) : '', name: longDate(d), ...split(d) })
+      bars.push({ label: n === 1 || n % 7 === 1 ? String(n) : '', name: longDate(d), seconds: on(d) })
     }
   } else {
     title = year
-    bars = MONTHS.map((name) => ({ label: name[0], name: `${name} ${year}`, streak: 0, other: 0 }))
+    bars = MONTHS.map((name) => ({ label: name[0], name: `${name} ${year}`, seconds: 0 }))
     for (const [date, seconds] of totals) {
       if (date.slice(0, 4) !== year) continue
-      const bar = bars[Number(date.slice(5, 7)) - 1]
-      bar[seconds >= DAY_GOAL_SECONDS ? 'streak' : 'other'] += seconds
+      bars[Number(date.slice(5, 7)) - 1].seconds += seconds
     }
   }
-  return { title, bars, total: bars.reduce((n, b) => n + b.streak + b.other, 0) }
+  return { title, bars, total: bars.reduce((n, b) => n + b.seconds, 0) }
 }
 
 /** A date in the period before or after. */

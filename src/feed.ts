@@ -11,6 +11,8 @@ interface Options {
   today: string
   limit: number
   photo: (w: Workout) => Promise<Blob>
+  /** Only the user sees their own feed, so it can show heart rate kept on this phone. */
+  heartRate: (w: Workout) => number | undefined
   saveMessage: (w: Workout, message: string) => Promise<Workout>
   share: (key: string) => void
   edit: (key: string) => void
@@ -41,7 +43,7 @@ export function renderFeed(root: HTMLElement, o: Options) {
       if (shown++ >= o.limit) return ''
       const w = item.workout
       return `<article class="post" data-key="${esc(w.key)}" aria-label="${esc(activityById(w.activity).name)}, ${duration(w.durationSeconds)}">
-        <canvas role="img" aria-label="${esc(altText(cardFor(w, o.workouts, o.units, o.today), !!w.photo))}"></canvas><div class="under"></div></article>`
+        <canvas role="img" aria-label="${esc(altText(cardFor(w, o.workouts, o.units, o.today, o.heartRate(w)), !!w.photo))}"></canvas><div class="under"></div></article>`
     })
     .join('')
 
@@ -90,7 +92,7 @@ export function renderFeed(root: HTMLElement, o: Options) {
   async function paint(el: HTMLElement) {
     const w = byKey.get(el.dataset.key!)!
     const canvas = el.querySelector('canvas')!
-    const card = cardFor(w, o.workouts, o.units, o.today)
+    const card = cardFor(w, o.workouts, o.units, o.today, o.heartRate(w))
     const scale = Math.min(1, ((canvas.clientWidth || 358) * Math.min(2, devicePixelRatio || 1)) / 1080)
     await loadFonts()
     if (!near.has(el)) return

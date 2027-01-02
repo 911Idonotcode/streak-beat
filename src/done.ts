@@ -13,6 +13,8 @@ interface Options {
   fileName: string
   /** The photo already saved with this workout, if any. */
   saved: (() => Promise<Photo>) | null
+  /** Turns heart rate on the card on or off. Left out when the workout has none. */
+  heart?: (on: boolean) => void
   /** Saves the photo, or removes it. `changed` is false when only its position moved. Leave out for a card with no photo. */
   savePhoto?: (photo: Photo | null, changed: boolean) => Promise<void>
   close: () => void
@@ -20,7 +22,7 @@ interface Options {
   problem: (e: unknown, doing: string) => string
 }
 
-export function renderDone(app: HTMLElement, { heading, caption, alt, drawing, fileName, saved, savePhoto, close, post, problem }: Options) {
+export function renderDone(app: HTMLElement, { heading, caption, alt, drawing, fileName, saved, heart, savePhoto, close, post, problem }: Options) {
   app.innerHTML = `<div class="screen done">
     <header><h1>${esc(heading)}</h1><p>Your card is ready to share.</p></header>
     <main>
@@ -32,6 +34,7 @@ export function renderDone(app: HTMLElement, { heading, caption, alt, drawing, f
         <button type="button" class="link" data-remove hidden>Remove photo</button>
       </div>
       <p class="muted center"${savePhoto ? '' : ' hidden'}>Photos you save or post are public in your Bluesky account.<span data-tip hidden> Drag the photo to move it, and check it for anything that shows where you live or train.</span></p>
+      ${heart ? '<section class="card"><label class="line"><span><b>Show heart rate</b><br><small></small></span><input type="checkbox" name="heart"></label></section>' : ''}
       <p class="error center" role="alert"></p>
       <button type="button" class="second" data-save hidden>Save photo</button>
       <form class="card" hidden>
@@ -46,7 +49,7 @@ export function renderDone(app: HTMLElement, { heading, caption, alt, drawing, f
       <button type="button" class="cta" data-bluesky>Share to Bluesky</button>
       <button type="button" class="second tall" data-instagram>Share to Instagram</button>
       <button type="button" class="link plain" data-close>Not now</button>
-      <p class="public">Heart rate and effort are never on the card.</p>
+      <p class="public">${heart ? 'Effort is never on the card.' : 'Heart rate and effort are not on this card.'}</p>
     </div></div>`
 
   const $ = <T extends HTMLElement = HTMLElement>(s: string) => app.querySelector<T>(s)!
@@ -109,6 +112,15 @@ export function renderDone(app: HTMLElement, { heading, caption, alt, drawing, f
     photo = null
     dirty = changed = !!saved
     draw() })
+
+  // Off every time, because sharing the card makes it public.
+  const beat = app.querySelector<HTMLInputElement>('[name=heart]')
+  const showHeart = () => {
+    heart!(beat!.checked)
+    $('.line small').textContent = beat!.checked ? 'On. Anyone who sees this card can see it.' : 'Off. It stays private.'
+    draw()
+  }
+  beat?.addEventListener('change', showHeart)
 
   // Drag to choose which part of the photo shows.
   let from: { x: number; y: number; fx: number; fy: number } | null = null
@@ -177,6 +189,7 @@ export function renderDone(app: HTMLElement, { heading, caption, alt, drawing, f
     error('')
     const btn = $<HTMLButtonElement>('form .cta')
     btn.disabled = text.disabled = true
+    if (beat) beat.disabled = true
     btn.textContent = 'Posting…'
     try {
       const uri = await post(text.value.trim(), await getPicture(), alt(!!photo))
@@ -193,6 +206,7 @@ export function renderDone(app: HTMLElement, { heading, caption, alt, drawing, f
     }
     busy = false
     text.disabled = false
+    if (beat) beat.disabled = false
     btn.textContent = 'Post to Bluesky'
     count()
   })
@@ -209,7 +223,8 @@ export function renderDone(app: HTMLElement, { heading, caption, alt, drawing, f
   })
   $('[data-close]').addEventListener('click', close)
 
-  draw()
+  if (beat) showHeart()
+  else draw()
   if (saved) {
     saved().then(
       (p) => { if (canvas.isConnected && !dirty && !photo) { photo = p; draw() } },

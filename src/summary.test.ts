@@ -32,8 +32,8 @@ describe('streak stats card', () => {
   })
   it('works with only short workouts', () => {
     const s = summaryFor([w('2026-12-01', 10)], 'mi', today)
-    expect(s).toMatchObject({ days: 0, workouts: '1 workout' })
-    expect(summaryCaption(s)).toBe('All time: Run 10 min. #StreakIt')
+    expect(s).toMatchObject({ days: 1, workouts: '1 workout' })
+    expect(summaryCaption(s)).toBe('My longest streak: 1 day. All time: Run 10 min. #StreakIt')
   })
   it('writes a caption that fits, and never mentions heart rate or effort', () => {
     const s = summaryFor(list, 'mi', today)

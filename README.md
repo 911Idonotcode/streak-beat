@@ -1,6 +1,6 @@
 # STREAK IT
 
-A phone-friendly web app for keeping a daily fitness streak. Thirty minutes counts, whatever the activity.
+A phone-friendly web app for keeping a daily fitness streak. Any workout counts, however short.
 
 - `PRD.md`: what it does and why
 - `CLAUDE.md`: how it is built, and the decisions so far

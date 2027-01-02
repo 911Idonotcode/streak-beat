@@ -14,10 +14,10 @@ describe('totals for the current streak', () => {
     expect(totals(streak)).toEqual({ activities: 4, seconds: 140 * 60, distance: [{ activity: 'ride', meters: 20000 }, { activity: 'run', meters: 10000 }] })
   })
   it('leaves out workouts from before the streak', () => {
-    expect(totals([w('2026-12-20', 90, 'run', 9999), w('2026-12-27', 10), ...streak]).activities).toBe(4)
+    expect(totals([w('2026-12-20', 90, 'run', 9999), w('2026-12-26', 10), ...streak]).activities).toBe(4)
   })
-  it('leaves out today until it reaches 30 minutes', () => {
-    expect(totals([w('2026-12-29', 30), w(today, 10)]).activities).toBe(1)
+  it('counts a short workout today', () => {
+    expect(totals([w('2026-12-29', 30), w(today, 10)]).activities).toBe(2)
   })
   it('at risk: counts the streak that can still be saved, not today', () => {
     expect(totals([w('2026-12-27', 30), w('2026-12-28', 30), w(today, 45)])).toMatchObject({ activities: 2, seconds: 3600 })
@@ -49,13 +49,12 @@ describe('chart', () => {
   const list = [w('2026-12-28', 45), w('2026-12-29', 20), w('2026-12-29', 15, 'stretching'), w('2026-12-30', 10), w('2026-11-30', 40), w('2025-12-30', 99)]
   it('day: one bar per workout', () => {
     const c = chart(list, 'day', '2026-12-29')
-    expect(c.bars.map((b) => [b.name, b.streak, b.other])).toEqual([['Run', 1200, 0], ['Stretching', 900, 0]])
+    expect(c.bars.map((b) => [b.name, b.seconds])).toEqual([['Run', 1200], ['Stretching', 900]])
     expect(c.total).toBe(2100)
   })
-  it('week: Monday to Sunday, with short days counted separately', () => {
+  it('week: Monday to Sunday', () => {
     const c = chart(list, 'week', today)
-    expect(c.bars.map((b) => b.streak / 60)).toEqual([45, 35, 0, 0, 0, 0, 0])
-    expect(c.bars.map((b) => b.other / 60)).toEqual([0, 0, 10, 0, 0, 0, 0])
+    expect(c.bars.map((b) => b.seconds / 60)).toEqual([45, 35, 10, 0, 0, 0, 0])
     expect(c.title).toBe('Dec 28 – Jan 3')
   })
   it('month: a bar for every day', () => {
@@ -66,7 +65,7 @@ describe('chart', () => {
   it('year: a bar for every month, only that year', () => {
     const c = chart(list, 'year', today)
     expect(c.bars).toHaveLength(12)
-    expect([c.bars[10].streak, c.bars[11].streak, c.bars[11].other]).toEqual([2400, 4800, 600])
+    expect([c.bars[10].seconds, c.bars[11].seconds]).toEqual([2400, 5400])
     expect(c.total).toBe(130 * 60)
   })
   it('moves back and forward a period at a time', () => {
